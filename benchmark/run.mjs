@@ -220,7 +220,7 @@ function runOnce(model, task, effort = null) {
     const start = Date.now()
     const child = spawn(
       DSH_CLI,
-      ['headless', '--patch', OVERLAY, '--json', '--approval-policy', 'never', task.prompt],
+      [...(process.env.BENCH_PROFILE ? ['--profile', process.env.BENCH_PROFILE] : []), 'headless', '--patch', OVERLAY, '--json', '--approval-policy', 'never', task.prompt],
       { env: { ...process.env, BENCH_MODEL: model, BENCH_EFFORT: effort ?? '' }, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
     )
     let out = ''
