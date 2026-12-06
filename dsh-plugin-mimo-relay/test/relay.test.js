@@ -11,6 +11,7 @@ import {
   builderPrompt,
   verifierPrompt,
   runRelay,
+  reconcileVerify,
 } from '../src/relay.js'
 
 const WORKSPACE = '/repo'
@@ -24,6 +25,7 @@ const BASE = {
   // Single-shot unless a retry test opts in: the recovery behavior is tested
   // explicitly below so every legacy expectation stays exact.
   phaseRetries: 0,
+  selfConsistency: 'off',
 }
 
 const PLAN = { files: ['src/greet.js', 'test/greet.test.js'], testPlan: 'npm test && npm run lint' }
@@ -426,4 +428,72 @@ test('a plain-object rejection is reported as JSON, not [object Object]', async 
   assert.equal(report.phase, 'plan')
   assert.equal(report.reason, '{"kind":"parent"}')
   assert.deepEqual(locks.snapshot(), {})
+})
+
+const CLEAN2 = { defects: [], summary: 'all green' }
+const DIRTY = { defects: ['seed-x'], summary: 'seed-x fails' }
+const DIRTY2 = { defects: ['seed-y'], summary: 'seed-y fails' }
+const BIG_PLAN = { files: ['a.js', 'b.js', 'c.js', 'd.js', 'e.js'], testPlan: 'npm test' }
+
+test('reconcileVerify: both pass -> pass', () => {
+  assert.deepEqual(reconcileVerify({ defects: [] }, { defects: [] }), { status: 'pass', defects: [] })
+})
+
+test('reconcileVerify: both fail -> fail with union of defects', () => {
+  const r = reconcileVerify(DIRTY, DIRTY2)
+  assert.equal(r.status, 'fail')
+  assert.deepEqual([...r.defects].sort(), ['seed-x', 'seed-y'])
+})
+
+test('reconcileVerify: mixed verdicts -> inconclusive (never auto-decide)', () => {
+  assert.equal(reconcileVerify({ defects: [] }, DIRTY).status, 'inconclusive')
+  assert.equal(reconcileVerify(DIRTY, { defects: [] }).status, 'inconclusive')
+})
+
+test('selfConsistency off runs exactly one verifier', async () => {
+  const observed = []
+  const report = await runRelay({ ...BASE, spawn: fakeSpawn({ planner: { structured: PLAN }, builder: { structured: BUILD }, verifier: { structured: CLEAN2 } }, { observed }), locks: new LockRegistry() })
+  assert.equal(report.ok, true)
+  assert.equal(observed.filter((o) => o.role === 'verifier').length, 1)
+  assert.equal(report.selfConsistency.effective, 'off')
+})
+
+test('selfConsistency always runs two verifiers and reports runs:2 on pass', async () => {
+  const observed = []
+  const report = await runRelay({ ...BASE, selfConsistency: 'always', spawn: fakeSpawn({ planner: { structured: PLAN }, builder: { structured: BUILD }, verifier: [{ structured: CLEAN2 }, { structured: CLEAN2 }] }, { observed }), locks: new LockRegistry() })
+  assert.equal(report.ok, true)
+  assert.equal(observed.filter((o) => o.role === 'verifier').length, 2)
+  assert.equal(report.selfConsistency.runs, 2)
+  assert.deepEqual(report.selfConsistency.verdicts, ['pass', 'pass'])
+})
+
+test('selfConsistency always: clean-vs-dirty disagreement returns inconclusive, no third run', async () => {
+  const observed = []
+  const report = await runRelay({ ...BASE, selfConsistency: 'always', spawn: fakeSpawn({ planner: { structured: PLAN }, builder: { structured: BUILD }, verifier: [{ structured: CLEAN2 }, { structured: DIRTY }] }, { observed }), locks: new LockRegistry() })
+  assert.equal(report.ok, false)
+  assert.equal(report.phase, 'verify')
+  assert.match(report.reason, /self-consistency inconclusive/)
+  assert.match(report.reason, /human review required/)
+  assert.equal(observed.filter((o) => o.role === 'verifier').length, 2, 'no third run')
+  assert.equal(report.verify.defects.length, 0)
+  assert.deepEqual(report.verifySecond.defects, ['seed-x'])
+  assert.deepEqual(report.selfConsistency.verdicts, ['pass', 'fail'])
+})
+
+test('selfConsistency always: both fail -> union of defects across2 passes', async () => {
+  const report = await runRelay({ ...BASE, selfConsistency: 'always', spawn: fakeSpawn({ planner: { structured: PLAN }, builder: { structured: BUILD }, verifier: [{ structured: DIRTY }, { structured: DIRTY2 }] }), locks: new LockRegistry() })
+  assert.equal(report.ok, false)
+  assert.match(report.reason, /across2 passes/)
+  assert.deepEqual([...report.verify.defects].sort(), ['seed-x', 'seed-y'])
+  assert.equal(report.selfConsistency.runs, 2)
+})
+
+test('selfConsistency hard: small plan stays single, big plan doubles', async () => {
+  const countVerify = async (plan) => {
+    const observed = []
+    await runRelay({ ...BASE, selfConsistency: 'hard', spawn: fakeSpawn({ planner: { structured: plan }, builder: { structured: BUILD }, verifier: [{ structured: CLEAN2 }, { structured: CLEAN2 }] }, { observed }), locks: new LockRegistry() })
+    return observed.filter((o) => o.role === 'verifier').length
+  }
+  assert.equal(await countVerify(PLAN), 1, 'plan files < hardMinFiles -> single')
+  assert.equal(await countVerify(BIG_PLAN), 2, 'plan files >= hardMinFiles -> double')
 })

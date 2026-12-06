@@ -200,6 +200,24 @@ const delay = (ms, signal) => new Promise((resolve, reject) => {
 })
 
 /**
+ * Reconcile two independent verifier verdicts (Phase3 self-consistency).
+ * Both pass -> pass; both fail -> fail with the union of defects; mixed ->
+ * inconclusive (a human decides — never a third automated run).
+ * @param {{defects: string[]}} a first verifier handoff
+ * @param {{defects: string[]}} b second verifier handoff
+ * @returns {{status: 'pass'|'fail'|'inconclusive', defects: string[]}}
+ */
+export function reconcileVerify(a, b) {
+  const aPass = a.defects.length === 0
+  const bPass = b.defects.length === 0
+  if (aPass && bPass) return { status: 'pass', defects: [] }
+  if (!aPass && !bPass) {
+    return { status: 'fail', defects: [...new Set([...a.defects, ...b.defects])] }
+  }
+  return { status: 'inconclusive', defects: [] }
+}
+
+/**
  * Run one relay end to end.
  * @param {{
  *   task: string,
@@ -212,6 +230,8 @@ const delay = (ms, signal) => new Promise((resolve, reject) => {
  *   workerReasoningEffort?: string | null,
  *   phaseTimeoutMs?: number,
  *   phaseRetries?: number,
+ *   selfConsistency?: 'off'|'hard'|'always',
+ *   hardMinFiles?: number,
  *   provider?: string,
  *   signal?: AbortSignal,
  *   sleep?(ms: number, signal?: AbortSignal): Promise<void>,
@@ -226,6 +246,8 @@ export async function runRelay(input) {
     plannerReasoningEffort = null, workerReasoningEffort = null,
     phaseTimeoutMs = 600_000,
     phaseRetries = 1,
+    selfConsistency = 'off',
+    hardMinFiles = 5,
     signal, sleep = delay, log = () => {},
   } = input
   const held = []
@@ -330,15 +352,55 @@ export async function runRelay(input) {
       return { ok: false, phase: 'build', reason: `builder reported failure: ${build.summary}`, plan }
     }
 
-    const verifyResult = await runPhase('verify', verifierPrompt(task, plan, build), workerModel, workerReasoningEffort)
-    if ('failed' in verifyResult) return { ...verifyResult.failed, plan, build }
+    const verifyPromptText = verifierPrompt(task, plan, build)
+    // 'hard' doubles only when the plan is big enough to be a hard milestone.
+    const effective = selfConsistency === 'hard'
+      ? (plan.files.length >= hardMinFiles ? 'always' : 'off')
+      : selfConsistency
+    let scReport = { mode: selfConsistency, effective, runs: 1 }
+
+    let verifyResult = await runPhase('verify', verifyPromptText, workerModel, workerReasoningEffort)
+    if ('failed' in verifyResult) return { ...verifyResult.failed, plan, build, selfConsistency: scReport }
+
+    if (effective === 'always') {
+      const first = verifyResult.value
+      log('self-consistency: running the second independent verifier pass')
+      const secondResult = await runPhase('verify', verifyPromptText, workerModel, workerReasoningEffort)
+      if ('failed' in secondResult) return { ...secondResult.failed, plan, build, selfConsistency: scReport }
+      const second = secondResult.value
+      const rec = reconcileVerify(first, second)
+      scReport = {
+        ...scReport,
+        runs: 2,
+        verdicts: [first.defects.length === 0 ? 'pass' : 'fail', second.defects.length === 0 ? 'pass' : 'fail'],
+      }
+      if (rec.status === 'inconclusive') {
+        // One clean, one dirty: never auto-decide, never run a third time.
+        return {
+          ok: false,
+          phase: 'verify',
+          reason: 'self-consistency inconclusive: one verifier pass reported clean and the other reported defects — human review required (no third run by design)',
+          plan, build, verify: first, verifySecond: second, selfConsistency: scReport,
+        }
+      }
+      if (rec.status === 'fail') {
+        return {
+          ok: false,
+          phase: 'verify',
+          reason: `verifier found ${rec.defects.length} defect(s) across2 passes`,
+          plan, build, verify: { ...first, defects: rec.defects }, verifySecond: second, selfConsistency: scReport,
+        }
+      }
+      verifyResult = { value: { ...first, defects: [] } }
+    }
+
     const verify = verifyResult.value
     if (verify.defects.length > 0) {
-      return { ok: false, phase: 'verify', reason: `verifier found ${verify.defects.length} defect(s)`, plan, build, verify }
+      return { ok: false, phase: 'verify', reason: `verifier found ${verify.defects.length} defect(s)`, plan, build, verify, selfConsistency: scReport }
     }
 
     log('relay complete: plan -> build -> verify all clean')
-    return { ok: true, phase: 'done', reason: '', plan, build, verify }
+    return { ok: true, phase: 'done', reason: '', plan, build, verify, selfConsistency: scReport }
   } catch (error) {
     return {
       ok: false,

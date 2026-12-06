@@ -39,6 +39,8 @@ const DEFAULTS = {
   timeoutMs: 1_920_000,
   phaseTimeoutMs: 600_000,
   phaseRetries: 1,
+  selfConsistency: 'off',
+  hardMinFiles: 5,
   // v0.6 token cut: hide irrelevant globals from relay children at
   // agent/created (deny lists in ROLE_TOOL_DENY / COMMON_TOOL_DENY).
   toolScoping: true,
@@ -122,6 +124,22 @@ export const Config = {
           issues.push(issue('phaseRetries', 'phaseRetries must be an integer between0 and3'))
         } else {
           value.phaseRetries = input.phaseRetries
+        }
+      }
+
+      if (input.selfConsistency !== undefined) {
+        if (!['off', 'hard', 'always'].includes(input.selfConsistency)) {
+          issues.push(issue('selfConsistency', "selfConsistency must be one of 'off', 'hard', 'always'"))
+        } else {
+          value.selfConsistency = input.selfConsistency
+        }
+      }
+
+      if (input.hardMinFiles !== undefined) {
+        if (!Number.isInteger(input.hardMinFiles) || input.hardMinFiles < 1 || input.hardMinFiles > 100) {
+          issues.push(issue('hardMinFiles', 'hardMinFiles must be an integer between1 and100'))
+        } else {
+          value.hardMinFiles = input.hardMinFiles
         }
       }
 
@@ -265,7 +283,7 @@ export function apply(ctx, config) {
     description:
       'Run the three-role engineering relay for a non-trivial task: planner (Pro, read-only, emits a file list + test plan), '
       + 'builder (implements the plan and must make every testPlan command exit 0), verifier (read-only, runs the plan and reports defects, never patches). '
-      + 'Each phase holds the workspace connector lock (reader/writer/browser) for its whole run. Returns {ok, phase, reason, report}; use it when a task needs planning, implementation, and independent verification in sequence.',
+      + 'Each phase holds the workspace connector lock (reader/writer/browser) for its whole run. Returns {ok, phase, reason, report}; use it when a task needs planning, implementation, and independent verification in sequence. Optional selfConsistency (off|hard|always) runs the verifier twice and reports inconclusive on disagreement instead of guessing.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -274,6 +292,11 @@ export function apply(ctx, config) {
         task: {
           type: 'string',
           description: 'One concise paragraph describing what the relay should accomplish.',
+        },
+        selfConsistency: {
+          type: 'string',
+          enum: ['off', 'hard', 'always'],
+          description: 'Verifier double-run policy (overrides the profile default): off = single pass; always = two independent passes, disagreement returns inconclusive for human review; hard = double only when the plan lists at least hardMinFiles files.',
         },
       },
     },
@@ -370,6 +393,8 @@ export function apply(ctx, config) {
           workerReasoningEffort: config.workerReasoningEffort,
           phaseTimeoutMs: config.phaseTimeoutMs,
           phaseRetries: config.phaseRetries,
+          selfConsistency: args.selfConsistency ?? config.selfConsistency,
+          hardMinFiles: config.hardMinFiles,
           signal: exec.signal,
           log: (message) => console.info(`[mimo-relay] ${message}`),
         })
