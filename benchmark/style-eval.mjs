@@ -53,7 +53,7 @@ function runHeadless({ prompt, model, effort, styleOn, timeoutMs }) {
     else delete env.MIMO_STYLE
     const child = spawn(
       DSH_CLI,
-      ['--profile', 'web', 'headless', '--patch', OVERLAY, '--json', '--approval-policy', 'never', prompt],
+      ['headless', '--patch', OVERLAY, '--json', '--approval-policy', 'never', prompt],
       { env, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
     )
     let out = ''

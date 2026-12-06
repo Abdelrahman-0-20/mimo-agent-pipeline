@@ -1,0 +1,10 @@
+# Phase2 style section at deployment level: preset-less one-shot sessions
+# (the benchmark/eval path) read deployment:personaSuffix; preset sessions
+# shadow it with the same text via @local/dsh-style-preset's persona suffix.
+# Toggle: MIMO_STYLE=0 removes the section (the A/B switch, pre-registered).
+- id: system-prompt
+  name: '@deepseek-ai/dsh-system-prompt'
+  config:
+    personaPrefix: ''
+    personaSuffix: !!js |-
+      process.env.MIMO_STYLE === '0' ? '' : ['Style rules:', '- Answer first: lead with the direct answer or the action taken; context after, never before.', "- No flattery: never praise the user's plan or code; disagree plainly when warranted.", '- No filler: no restating the request, no hedging boilerplate, no summary-of-the-summary unless asked.', '- If unsure, say it in one line instead of padding with qualifications.', '- Keep it as short as the task allows; bullets over prose for anything with 3+ points.'].join('\n')
