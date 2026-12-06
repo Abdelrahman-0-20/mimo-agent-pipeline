@@ -172,6 +172,25 @@ BENCH_MODELS=mimo-v2.6-pro node benchmark/run.mjs # a single model
 BENCH_EFFORTS=off,low,medium,high node benchmark/run.mjs  # effort sweep (v0.5)
 ```
 
+## Self-consistency verifier (Phase 3) — mechanism proven, gate not met
+
+`mimo_relay` gained an optional **`selfConsistency`** input (`off | hard | always`): the verifier runs twice in independent contexts, and `reconcileVerify` decides — both pass → pass; both fail → fail (union of defects); **mixed → `inconclusive` with `ok:false`** (human review, never a third run). `hard` doubles only when the plan lists ≥ `hardMinFiles` (default 5) files. Shipped **default `off`**.
+
+**Pre-registered seeded-defect experiment** (goal `d0c27954`, raw data [`benchmark/self-consistency-experiment.json`](benchmark/self-consistency-experiment.json)): three scratch states of `breast-cancer-mlops` — clean (guard), deterministic `assert False` (control), flaky coin `random.random() > 0.5` (the measurement) — × single/double systems, 16 relay runs.
+
+| State | single system | double system |
+|---|---|---|
+| A clean | 2/2 correct pass,0 false-fails | 2/2 correct pass, **0 false-inconclusive** |
+| B deterministic | 2/2 caught | 2/2 caught |
+| C flaky | **0 escapes** (4/4 caught) | **0 escapes** (4/4 caught;2 of them *via the double path* after a lucky builder pass) |
+
+- **Rule verdict: NOT PROMOTED — default stays `off`** (`0 < 0` is impossible). The rule was evaluated exactly as written.
+- **Why the gate failed:** the builder re-runs the testPlan chain repeatedly (5–20 attempts observed per run), so the flaky defect was caught at **build** in 7 of 8 C-runs for *both* systems — escapes were dominated by the builder, not the verifier.
+- **Where the mechanism shone:** in the2 runs where the builder's coin came up lucky, **both verifiers independently caught it** (`verdicts: ['fail','fail']`) — the double system converts "builder got lucky" into a caught defect instead of a silent pass.
+- **Honest quirks:** defect strings aren't normalized (the union can double-count one root cause worded differently); no `inconclusive` verdict fired in16 runs (needs verifier-lucky + verifier-unlucky on the same draw); the registration's written total (12) conflicted with its own components (16) — resolved *before* any double-arm data existed, disclosed in the results file.
+
+**Lesson for a future iteration:** to measure verify-level self-consistency, the experiment must keep the *builder* from re-running gates (a builder that reports without re-testing), or use a defect invisible to tests (verifier-attention misses) — otherwise the builder masks the very variance the double-verifier exists to catch.
+
 ## Style section (Phase 2) — evaluated, not promoted
 
 A direct/no-filler/no-flattery prompt section was built and judged under a **pre-registered** protocol (committed in `9169b20` *before* any data existed): 8 provocation prompts × with/without, a fixed `mimo-v2.6-pro` judge scoring three 0–5 criteria, promote iff mean composite(with) ≥ mean composite(without) + 0.5.

@@ -1,0 +1,167 @@
+{
+  "meta": {
+    "date": "2026-12-06",
+    "design": "pre-registered (goal-d0c27954): seeded-defect experiment in scratch copies of breast-cancer-mlops",
+    "rule": "PROMOTE default to 'hard' iff C double-escapes < C single-escapes AND A false-inconclusive=0 AND B catch unchanged (2/2)",
+    "states": {
+      "A": "clean",
+      "B": "deterministic seed (assert False)",
+      "C": "flaky coin (random.random()>0.5, p_fail=0.5)"
+    },
+    "registrationNotes": [
+      "registration arithmetic slip: components (4+4+4+4+8) sum to16, not the written total12 \u2014 resolved BEFORE any double-arm data existed in favor of the per-condition components; disclosed",
+      "runs executed sequentially (not batched) because activeRelay is a process singleton",
+      "A-double first attempt discarded: the live host still ran the pre-Phase3 module (no remount), which ignored the arg \u2014 remounted, then re-ran with runs:2 proof"
+    ]
+  },
+  "results": [
+    {
+      "id": "A-single-1",
+      "state": "clean",
+      "mode": "off",
+      "verdict": "pass",
+      "caughtAt": "\u2014",
+      "note": "clean run, no defects"
+    },
+    {
+      "id": "A-single-2",
+      "state": "clean",
+      "mode": "off",
+      "verdict": "pass",
+      "caughtAt": "\u2014",
+      "note": "clean run, no defects"
+    },
+    {
+      "id": "A-double-1",
+      "state": "clean",
+      "mode": "always",
+      "verdict": "pass",
+      "caughtAt": "\u2014",
+      "note": "runs:2 verdicts[pass,pass]; first attempt pre-remount discarded (old module ignored the arg)"
+    },
+    {
+      "id": "A-double-2",
+      "state": "clean",
+      "mode": "always",
+      "verdict": "pass",
+      "caughtAt": "\u2014",
+      "note": "runs:2 verdicts[pass,pass]"
+    },
+    {
+      "id": "B-single-1",
+      "state": "deterministic",
+      "mode": "off",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "seeded assert False caught by builder gate run"
+    },
+    {
+      "id": "B-single-2",
+      "state": "deterministic",
+      "mode": "off",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "caught; defect named precisely"
+    },
+    {
+      "id": "B-double-1",
+      "state": "deterministic",
+      "mode": "always",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "caught at build; verify-double not engaged (build fails first)"
+    },
+    {
+      "id": "B-double-2",
+      "state": "deterministic",
+      "mode": "always",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "caught at build"
+    },
+    {
+      "id": "C-single-1",
+      "state": "flaky",
+      "mode": "off",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "builder characterized coin (10/20), final chain exit1"
+    },
+    {
+      "id": "C-single-2",
+      "state": "flaky",
+      "mode": "off",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "builder measured13/20; final chain exit1"
+    },
+    {
+      "id": "C-single-3",
+      "state": "flaky",
+      "mode": "off",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "builder saw run#1 fail, run#2 pass; reported fail"
+    },
+    {
+      "id": "C-single-4",
+      "state": "flaky",
+      "mode": "off",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "builder measured4/12 + verify.sh exits1,0,1,0"
+    },
+    {
+      "id": "C-double-1",
+      "state": "flaky",
+      "mode": "always",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "builder caught first (5-chain) \u2014 verify-double not engaged"
+    },
+    {
+      "id": "C-double-2",
+      "state": "flaky",
+      "mode": "always",
+      "verdict": "fail",
+      "caughtAt": "verify",
+      "note": "BUILDER PASSED (lucky coin) -> verify1 fail + verify2 fail -> \"2 defects across2 passes\" \u2014 double path caught"
+    },
+    {
+      "id": "C-double-3",
+      "state": "flaky",
+      "mode": "always",
+      "verdict": "fail",
+      "caughtAt": "verify",
+      "note": "BUILDER PASSED (lucky) -> both verifiers failed -> \"4 defects across2 passes\" (union double-counts differently-worded same root cause)"
+    },
+    {
+      "id": "C-double-4",
+      "state": "flaky",
+      "mode": "always",
+      "verdict": "fail",
+      "caughtAt": "build",
+      "note": "builder caught across5 chains (12/30 coin fails)"
+    }
+  ],
+  "summary": {
+    "A_clean_single_pass": "2/2",
+    "A_clean_double_pass": "2/2",
+    "A_false_inconclusive": 0,
+    "B_deterministic_catch_single": "2/2",
+    "B_deterministic_catch_double": "2/2",
+    "C_flaky_single": {
+      "runs": 4,
+      "escapes": 0,
+      "catches": 4
+    },
+    "C_flaky_double": {
+      "runs": 4,
+      "escapes": 0,
+      "catches": 4
+    },
+    "inconclusiveObserved": 0,
+    "ruleOutcome": "FAIL (0 < 0 is impossible) \u2014 default stays 'off'",
+    "why": "the builder re-runs the testPlan chain repeatedly (5-20 attempts observed), so the flaky defect was caught at BUILD in7/8 C runs for both systems; the verify-double engaged twice (runs C-double-2/3) and both verifiers caught what a lucky builder missed \u2014 no silent escape either way"
+  }
+}
