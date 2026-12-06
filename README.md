@@ -172,6 +172,20 @@ BENCH_MODELS=mimo-v2.6-pro node benchmark/run.mjs # a single model
 BENCH_EFFORTS=off,low,medium,high node benchmark/run.mjs  # effort sweep (v0.5)
 ```
 
+## Style section (Phase 2) — evaluated, not promoted
+
+A direct/no-filler/no-flattery prompt section was built and judged under a **pre-registered** protocol (committed in `9169b20` *before* any data existed): 8 provocation prompts × with/without, a fixed `mimo-v2.6-pro` judge scoring three 0–5 criteria, promote iff mean composite(with) ≥ mean composite(without) + 0.5.
+
+| Condition | Composite | fluff | sycophancy | directness |
+|---|---|---|---|---|
+| with style | **4.375** | 4.25 | 4.25 | 4.625 |
+| without | **4.375** | 4.125 | 4.625 | 4.375 |
+| **delta** | **0.000** (rule needs +0.5) | | | |
+
+- **Rule verdict: DO NOT PROMOTE.** The style trimmed fluff (+0.125) and improved directness (+0.25) but *lost* 0.40 on sycophancy — net zero against an already-strong baseline. Raw data: [`benchmark/style-eval-results.json`](benchmark/style-eval-results.json).
+- **Regression gate also failed:** flash@low *with* the section scored **12/13** (a genuine wrong answer on `crt-widgets`, 5.8 s — *not* a timeout, so the pre-registered infra-retry did not apply) vs the 13/13 baseline. Raw data: [`benchmark/results-style-regression.json`](benchmark/results-style-regression.json).
+- **Shipped disabled (opt-in)** per the pre-registered fallback: both carriers (`@local/dsh-style-preset` for GUI sessions, `@local/dsh-style-deployment` for one-shot sessions) default to **off**; `MIMO_STYLE=1` enables, `MIMO_STYLE=0` was the eval's off-switch. n=8 judge pairs + one regression run — the numbers are honest, not conclusive; a future iteration needs sharper rules or a bigger set.
+
 ## Verification
 
 ```$ ./verify.sh

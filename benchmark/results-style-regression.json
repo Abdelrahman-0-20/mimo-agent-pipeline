@@ -1,0 +1,223 @@
+{
+  "meta": {
+    "label": "real usage — dsh headless --json over benchmark/model-overlay.yml; identical tasks per model; harness-default sampling",
+    "date": "2026-12-06T06:47:04.645Z",
+    "commit": "5278d99",
+    "models": [
+      "mimo-v2.6-flash"
+    ],
+    "efforts": [
+      "low"
+    ],
+    "tasks": [
+      "crt-ball-bat",
+      "crt-widgets",
+      "crt-lily-pad",
+      "exact-string",
+      "arith-17x23",
+      "code-palindrome",
+      "rate-pipe-leak",
+      "count-coprime",
+      "mcc-compact",
+      "dsl-parse",
+      "code-topsort-lex",
+      "code-bankers-round",
+      "frac-exact-hearts"
+    ]
+  },
+  "results": [
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "crt-ball-bat",
+      "correct": true,
+      "wallMs": 6846,
+      "usage": {
+        "inputTokens": 6633,
+        "outputTokens": 37,
+        "totalTokens": 7694,
+        "cacheReadTokens": 1024
+      },
+      "answer": "0.05"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "crt-widgets",
+      "correct": false,
+      "wallMs": 5804,
+      "usage": {
+        "inputTokens": 6627,
+        "outputTokens": 3,
+        "totalTokens": 7654,
+        "cacheReadTokens": 1024
+      },
+      "answer": ""
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "crt-lily-pad",
+      "correct": true,
+      "wallMs": 6668,
+      "usage": {
+        "inputTokens": 6625,
+        "outputTokens": 15,
+        "totalTokens": 7664,
+        "cacheReadTokens": 1024
+      },
+      "answer": "47"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "exact-string",
+      "correct": true,
+      "wallMs": 4902,
+      "usage": {
+        "inputTokens": 6599,
+        "outputTokens": 48,
+        "totalTokens": 7671,
+        "cacheReadTokens": 1024
+      },
+      "answer": "BANANA-42"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "arith-17x23",
+      "correct": true,
+      "wallMs": 4237,
+      "usage": {
+        "inputTokens": 6606,
+        "outputTokens": 28,
+        "totalTokens": 7658,
+        "cacheReadTokens": 1024
+      },
+      "answer": "391"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "code-palindrome",
+      "correct": true,
+      "wallMs": 5834,
+      "usage": {
+        "inputTokens": 6626,
+        "outputTokens": 114,
+        "totalTokens": 7764,
+        "cacheReadTokens": 1024
+      },
+      "answer": "function isPalindrome(s) {\n  const t = s.toLowerCase();\n  for (let i = 0, j = t.length - 1; i < j; i++, j--) {\n    if (t[i] !== t[j]) return false;\n  }\n  return true;\n}"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "rate-pipe-leak",
+      "correct": true,
+      "wallMs": 5497,
+      "usage": {
+        "inputTokens": 6649,
+        "outputTokens": 60,
+        "totalTokens": 7733,
+        "cacheReadTokens": 1024
+      },
+      "answer": "8"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "count-coprime",
+      "correct": true,
+      "wallMs": 6473,
+      "usage": {
+        "inputTokens": 6619,
+        "outputTokens": 149,
+        "totalTokens": 7792,
+        "cacheReadTokens": 1024
+      },
+      "answer": "266"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "mcc-compact",
+      "correct": true,
+      "wallMs": 24938,
+      "usage": {
+        "inputTokens": 7395,
+        "outputTokens": 655,
+        "totalTokens": 16754,
+        "cacheReadTokens": 8704
+      },
+      "answer": "function compact(events) {\n  const out = [];\n  for (const e of events) {\n    if (e.v === null || e.v === undefined) continue;\n    const last = out[out.length - 1];\n    if (last && last.v === e.v) continue;\n    out.push({ t: e.t, v: e.v });\n  }\n  return out;\n}"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "dsl-parse",
+      "correct": true,
+      "wallMs": 97408,
+      "usage": {
+        "inputTokens": 10194,
+        "outputTokens": 4013,
+        "totalTokens": 22911,
+        "cacheReadTokens": 8704
+      },
+      "answer": "function parseAssignments(text) {\n  const out = {};\n  const isBare = (c) => /[A-Za-z0-9_]/.test(c);\n  const isSpace = (c) => c === ' ' || c === '\\t';\n  const lines = String(text).split(/\\r\\n|\\r|\\n/);\n\n  for (const line of lines) {\n    const n = line.length;\n    let i = 0;\n    while (i < n && isSpace(line[i])) i++;\n    if (i >= n || line[i] === '#') continue; // blank or comment-only line\n\n    let j = i;\n    while (j < n && isBare(line[j])) j++;\n    if (j === i) continue; // malformed line: no key\n    const key = line.slice(i, j);\n\n    while (j < n && isSpace(line[j])) j++;\n    if (j >= n || line[j] !== '=') continue; // malformed line: no '='\n    j++;\n    while (j < n && isSpace(line[j])) j++;\n    if (j >= n) continue; // malformed line: no value\n\n    let value;\n    if (line[j] === '\"') {\n      let p = j + 1;\n      let s = '';\n      let closed = false;\n      while (p < n) {\n        const c = line[p];\n        if (c === '\\\\' && p + 1 < n) {\n          const e = line[p + 1];\n          if (e === 'n') s += '\\n';\n          else if (e === '\"') s += '\"';\n          else if (e === '\\\\') s += '\\\\';\n          else s += '\\\\' + e; // preserve unknown escapes verbatim\n          p += 2;\n        } else if (c === '\"') {\n          closed = true;\n          p++;\n          break;\n        } else {\n          s += c;\n          p++;\n        }\n      }\n      if (!closed) continue; // unterminated string: malformed line\n      value = s;\n      let r = p;\n      while (r < n && isSpace(line[r])) r++;\n      if (r < n && line[r] !== '#') continue; // trailing garbage after value\n    } else {\n      let p = j;\n      while (p < n && isBare(line[p])) p++;\n      if (p === j) continue; // malformed line: empty value\n      value = line.slice(j, p);\n      let r = p;\n      while (r < n && isSpace(line[r])) r++;\n      if (r < n && line[r] !== '#') continue; // trailing garbage after value\n    }\n\n    Object.defineProperty(out, key, {\n      value,\n      enumerable: true,\n      writable: true,\n      configurable: true,\n    });\n  }\n\n  return out;\n}"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "code-topsort-lex",
+      "correct": true,
+      "wallMs": 51397,
+      "usage": {
+        "inputTokens": 8302,
+        "outputTokens": 1888,
+        "totalTokens": 18894,
+        "cacheReadTokens": 8704
+      },
+      "answer": "function orderJobs(jobs) {\n  if (!Array.isArray(jobs) || jobs.length === 0) return [];\n  const ids = new Set();\n  for (const j of jobs) ids.add(j.id);\n  const indegree = new Map();\n  const dependents = new Map();\n  for (const j of jobs) {\n    indegree.set(j.id, 0);\n    dependents.set(j.id, []);\n  }\n  for (const j of jobs) {\n    const seen = new Set();\n    for (const d of (j.deps || [])) {\n      if (!ids.has(d)) return null;\n      if (seen.has(d)) continue;\n      seen.add(d);\n      indegree.set(j.id, indegree.get(j.id) + 1);\n      dependents.get(d).push(j.id);\n    }\n  }\n  const ready = [];\n  for (const j of jobs) if (indegree.get(j.id) === 0) ready.push(j.id);\n  ready.sort();\n  const order = [];\n  while (ready.length) {\n    const id = ready.shift();\n    order.push(id);\n    for (const dep of dependents.get(id)) {\n      indegree.set(dep, indegree.get(dep) - 1);\n      if (indegree.get(dep) === 0) {\n        ready.push(dep);\n        ready.sort();\n      }\n    }\n  }\n  return order.length === jobs.length ? order : null;\n}"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "code-bankers-round",
+      "correct": true,
+      "wallMs": 51715,
+      "usage": {
+        "inputTokens": 8070,
+        "outputTokens": 1845,
+        "totalTokens": 18619,
+        "cacheReadTokens": 8704
+      },
+      "answer": "function roundHalfEven(x, digits) {\n  const f = 10 ** digits;\n  const y = x * f;\n  const floor = Math.floor(y);\n  const diff = y - floor;\n  const n = diff > 0.5 ? floor + 1 : diff < 0.5 ? floor : (floor % 2 === 0 ? floor : floor + 1);\n  return n / f;\n}"
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "effort": "low",
+      "task": "frac-exact-hearts",
+      "correct": true,
+      "wallMs": 4937,
+      "usage": {
+        "inputTokens": 6637,
+        "outputTokens": 45,
+        "totalTokens": 7706,
+        "cacheReadTokens": 1024
+      },
+      "answer": "1/17"
+    }
+  ],
+  "aggregate": {
+    "mimo-v2.6-flash @ low": {
+      "quality": "12/13",
+      "inputTokens": 93582,
+      "outputTokens": 8900,
+      "totalTokens": 146514,
+      "cacheReadTokens": 44032,
+      "avgWallMs": 21281,
+      "errors": 0
+    }
+  }
+}

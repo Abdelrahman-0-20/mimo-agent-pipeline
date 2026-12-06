@@ -7,4 +7,4 @@
   config:
     personaPrefix: ''
     personaSuffix: !!js |-
-      process.env.MIMO_STYLE === '0' ? '' : ['Style rules:', '- Answer first: lead with the direct answer or the action taken; context after, never before.', "- No flattery: never praise the user's plan or code; disagree plainly when warranted.", '- No filler: no restating the request, no hedging boilerplate, no summary-of-the-summary unless asked.', '- If unsure, say it in one line instead of padding with qualifications.', '- Keep it as short as the task allows; bullets over prose for anything with 3+ points.'].join('\n')
+      process.env.MIMO_STYLE === '1' ? ['Style rules:', '- Answer first: lead with the direct answer or the action taken; context after, never before.', "- No flattery: never praise the user's plan or code; disagree plainly when warranted.", '- No filler: no restating the request, no hedging boilerplate, no summary-of-the-summary unless asked.', '- If unsure, say it in one line instead of padding with qualifications.', '- Keep it as short as the task allows; bullets over prose for anything with 3+ points.'].join('\n') : ''
