@@ -153,6 +153,16 @@ Real usage captured **2026-11-17** at commit `0e59f04`: every row is a fresh `ds
 - **Quality still does not discriminate** (12–13/13 at every level). The three misses are 180 s timeouts on the two hardest code tasks — and thinking *lengthens* wall time (≈18 s at `low` vs ≈33–35 s at `medium`/`high`), so harder tasks are more timeout-exposed at high effort.
 - The sweep also exposed two runner bugs, both fixed: `dsl-parse` shipped **without a `check`** (hidden until a run finally completed instead of timing out — `checkParse` now attached), and timed-out children held the stdio pipe open (children are now killed as a process group).
 
+**Decision (pre-registered rule, applied as written):** *promote effort `E` to default iff `quality(E) ≥ quality(off)` on all 13 tasks AND median token cost ≤ 2× `off`; if two qualify, pick the cheaper.*
+
+| Effort | Per-task ≥ `off`? | Rule verdict |
+|---|---|---|
+| **`low`** | ✅ 13/13 (rescued the task `off` timed out on; zero errors of its own) | **PROMOTED → default** |
+| `medium` | ❌ timed out on `code-bankers-round`, which `off` passed | disqualified |
+| `high` | ❌ same | disqualified |
+
+`reasoningEffort: low` now ships in `config/cordis.patch.yml.example` as the adapter default — it dominates `off` on every measured axis (quality 13/13 vs 12/13, **~45% fewer output tokens**, **half the latency**: 17.8 s vs 32.6 s), and structurally it wins because `low` is fast enough to never hit the 180 s task timeouts that ate the other three levels. The think boost still raises effort to `high` on hard prompts, and the escalator's discovery-off policy still applies during read streaks — `low` is the *base*, not a ceiling. Caveat: n=13, one run per cell; the rule was registered before the data was opened.
+
 Reproduce (requires the stored MiMo credential in the DSH credentials service — never a key in this repo):
 
 ```bash

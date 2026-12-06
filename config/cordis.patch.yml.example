@@ -31,11 +31,17 @@
               high: high
 
 # Cheap default: Flash for subagents and routine edits
+# reasoningEffort: low — promoted by the pre-registered sweep rule
+# (benchmark/results-effort.json): low scored13/13 vs off's12/13 with ~45%
+# fewer output tokens and half the latency; medium/high failed a task off
+# passed, so they were disqualified. The think boost still raises this to
+# high on hard prompts.
 - id: agent-default-model
   name: "@deepseek-ai/dsh-agent-default-model"
   config:
     provider: xiaomi-token-plan-sgp
     model: mimo-v2.6-flash
+    reasoningEffort: low
 
 # --- §3: MCP servers (one instance = one server) ---------------------
 - insert:
