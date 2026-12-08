@@ -172,6 +172,22 @@ BENCH_MODELS=mimo-v2.6-pro node benchmark/run.mjs # a single model
 BENCH_EFFORTS=off,low,medium,high node benchmark/run.mjs  # effort sweep (v0.5)
 ```
 
+## Self-consistency v2 (B1) — promoted to default `hard`
+
+Iteration 1 failed because the **builder re-ran the gates** (5–20 attempts per run) and caught flaky defects before the verifier ever saw them. B1 applied the design lesson: the builder is now **inspection-only** (explicitly forbidden from running tests/gates), so the seeded p=0.5 coin is decided **at verify level only**.
+
+Pre-registered rule: promote default to `hard` iff **double silent-escapes < single silent-escapes** AND **≥1 inconclusive observed** AND **clean-guard false-inconclusive = 0**.
+
+| Arm (6 runs each +2 clean guard) | Escapes | Catches | Inconclusive |
+|---|---|---|---|
+| single verifier | **3** | 3 | — |
+| double verifier | **2** | 2 | **2** (`[pass,fail]` and `[fail,pass]`) |
+| clean guard | — | 2/2 correct pass | **0 false-inconclusive** |
+
+**Verdict: all three conditions met → `selfConsistency: hard` is now the default** (double only when the plan lists ≥5 files). The headline: a coin-flip disagreement became **"human review required, no third run by design"** twice — never a silent green. Raw data: [`benchmark/self-consistency-b1.json`](benchmark/self-consistency-b1.json).
+
+**Honest notes:** n=6 per arm and the escape margin was narrow (2 vs 3 — one flip would have tied it); two runs were invalidated by bugs the system's *own guards* caught mid-experiment (the in-tree plan artifact breaking strict-porcelain plans → relay artifacts relocated to `$DSH_HOME/relay`; the untracked seed file → seeds committed) — both disclosed in the results file; after the harness's repeat-call guard fired, runs carried a content-preserving `[arm, runN]` tag.
+
 ## Efficiency: flash-planner + plan-reuse (v1.2)
 
 The relay's planner ran Pro@high on **every** run — the fixed premium your M1b session bled (~40 min across three timeouts). Two changes, both **pre-registered** (goal `0b81dea9`) with gates before shipping:
