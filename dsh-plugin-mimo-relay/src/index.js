@@ -20,7 +20,8 @@
  */
 import { LockRegistry } from './locks.js'
 import { runRelay } from './relay.js'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 /**
@@ -32,6 +33,18 @@ import { join } from 'node:path'
 export const inject = ['tools']
 
 /** Plugin defaults; the Config schema fills every omitted field with these. */
+// Relay artifacts live under $DSH_HOME, never inside the workspace: a
+// strict `git status` testPlan must never trip over the relay's own files
+// (found by the B1 clean guard — the plan file was untracked in-tree).
+const relayHome = () => process.env.DSH_HOME ?? join(homedir(), '.dsh')
+const workspaceKey = (ws) => String(ws).replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'workspace'
+const relayArtifact = (ws, kind) => join(relayHome(), 'relay', kind, `${workspaceKey(ws)}.json`)
+async function writeArtifact(ws, kind, entry) {
+  const file = relayArtifact(ws, kind)
+  await mkdir(join(relayHome(), 'relay', kind), { recursive: true })
+  await writeFile(file, `${JSON.stringify(entry, null, 2)}\n`)
+}
+
 const DEFAULTS = {
   provider: undefined,
   plannerModel: 'mimo-v2.6-flash',
@@ -44,7 +57,7 @@ const DEFAULTS = {
   timeoutMs: 1_920_000,
   phaseTimeoutMs: 600_000,
   phaseRetries: 1,
-  selfConsistency: 'off',
+  selfConsistency: 'hard', // B1 gates passed:2<3 escapes,2 inconclusive,0 false-inc (results-b1)
   hardMinFiles: 5,
   // v0.6 token cut: hide irrelevant globals from relay children at
   // agent/created (deny lists in ROLE_TOOL_DENY / COMMON_TOOL_DENY).
@@ -412,12 +425,12 @@ export function apply(ctx, config) {
           plannerEscalateAfter: config.plannerEscalateAfter,
           planReuse: config.planReuse,
           planStore: {
-            load: async (ws) => JSON.parse(await readFile(join(ws, 'mimo-relay-plan.json'), 'utf8')),
-            save: async (ws, entry) => { await writeFile(join(ws, 'mimo-relay-plan.json'), `${JSON.stringify(entry, null, 2)}\n`) },
+            load: async (ws) => JSON.parse(await readFile(relayArtifact(ws, 'plans'), 'utf8')),
+            save: async (ws, entry) => { await writeArtifact(ws, 'plans', entry) },
           },
           stateStore: {
-            load: async (ws) => JSON.parse(await readFile(join(ws, 'mimo-relay-state.json'), 'utf8')),
-            save: async (ws, entry) => { await writeFile(join(ws, 'mimo-relay-state.json'), `${JSON.stringify(entry, null, 2)}\n`) },
+            load: async (ws) => JSON.parse(await readFile(relayArtifact(ws, 'state'), 'utf8')),
+            save: async (ws, entry) => { await writeArtifact(ws, 'state', entry) },
           },
           workerModel: config.workerModel,
           plannerReasoningEffort: config.plannerReasoningEffort,

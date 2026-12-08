@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "date": "2026-12-08",
+    "design": "pre-registered (goal-0b81dea9 B1): inspection-only builder so the flaky coin is decided at VERIFY level only; single x6 vs double x6 on flaky state + clean guard x2",
+    "rule": "PROMOTE default to 'hard' iff double silent-escapes < single silent-escapes AND >=1 inconclusive observed AND clean guard false-inconclusive =0",
+    "notes": [
+      "run1 (clean single) invalidated: clean guard exposed the in-tree plan-reuse artifact breaking strict git-porcelain plans -> fixed by relocating relay artifacts to $DSH_HOME/relay (product fix, disclosed)",
+      "run3 (flaky single1) invalidated: the untracked seed file itself tripped porcelain -> fixture corrected (seeds committed; rules unchanged)",
+      "after the harness repeat-call guard blocked identical invocations, runs carried a content-preserving tag '[arm: X, runN/6]' (index only)",
+      "plan-reuse ran live during the experiment (some runs planned, some reused) \u2014 no expected behavioral difference",
+      "defect-string union double-counts differently-worded same-root-cause descriptions (cosmetic, known)"
+    ]
+  },
+  "clean_guard": {
+    "single": "PASS",
+    "double": "PASS (verdicts pass,pass)",
+    "false_inconclusive": 0
+  },
+  "flaky_single": {
+    "runs": 6,
+    "escapes": 3,
+    "catches": 3,
+    "escape_rate": "3/6"
+  },
+  "flaky_double": {
+    "runs": 6,
+    "escapes": 2,
+    "catches": 2,
+    "inconclusive": 2,
+    "escape_rate": "2/6",
+    "verdict_sequences": [
+      [
+        "pass",
+        "pass"
+      ],
+      [
+        "fail",
+        "fail"
+      ],
+      [
+        "pass",
+        "pass"
+      ],
+      [
+        "pass",
+        "fail"
+      ],
+      [
+        "fail",
+        "pass"
+      ],
+      [
+        "fail",
+        "fail"
+      ]
+    ]
+  },
+  "rule_outcome": "PROMOTE \u2014 all three conditions met (2<3,2>=1,0=0); default flipped to hard"
+}

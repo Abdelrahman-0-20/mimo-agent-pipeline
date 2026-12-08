@@ -13,6 +13,9 @@
         plannerEscalateTo: mimo-v2.6-pro
         plannerEscalateAfter: 2
         planReuse: true
+        # B1 (2026-12-08): double-verify default — gates passed
+        # (silent escapes2<3,2 inconclusive observed,0 false-inconclusive on clean)
+        selfConsistency: hard
         workerModel: mimo-v2.6-flash
         plannerReasoningEffort: high
         workerReasoningEffort: null
