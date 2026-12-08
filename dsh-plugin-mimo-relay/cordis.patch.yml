@@ -6,7 +6,13 @@
     - id: mimo-relay
       name: dsh-plugin-mimo-relay
       config:
-        plannerModel: mimo-v2.6-pro
+        # v1.2: flash-planner (cheapest plan by default) with evidence-based
+        # escalation — >=2 consecutive failed runs plans on pro again until a
+        # success resets it (parity + timing gates in benchmark/, README).
+        plannerModel: mimo-v2.6-flash
+        plannerEscalateTo: mimo-v2.6-pro
+        plannerEscalateAfter: 2
+        planReuse: true
         workerModel: mimo-v2.6-flash
         plannerReasoningEffort: high
         workerReasoningEffort: null

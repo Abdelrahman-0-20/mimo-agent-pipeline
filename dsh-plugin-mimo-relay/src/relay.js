@@ -239,7 +239,7 @@ export function reconcileVerify(a, b) {
  * }} input
  * @returns {Promise<object>} the relay report ({ok:false, phase, reason} on any failure; locks always released).
  */
-export async function runRelay(input) {
+async function runRelayInner(input, meta) {
   const {
     task, workspace, spawn, locks,
     plannerModel, workerModel,
@@ -248,9 +248,29 @@ export async function runRelay(input) {
     phaseRetries = 1,
     selfConsistency = 'off',
     hardMinFiles = 5,
+    planReuse = true,
+    plannerEscalateTo = 'mimo-v2.6-pro',
+    plannerEscalateAfter = 2,
     signal, sleep = delay, log = () => {},
   } = input
   const held = []
+
+  // Planner escalation (mirrors the escalator's hysteresis, its own store):
+  // >= plannerEscalateAfter consecutive failed runs -> plan on the expensive
+  // model; a successful run resets the counter to zero (recorded by the
+  // runRelay wrapper below).
+  let consecutiveFailures = 0
+  try {
+    if (input.stateStore) {
+      const st = await input.stateStore.load(workspace)
+      consecutiveFailures = Number(st?.consecutiveFailures) || 0
+    }
+  } catch { consecutiveFailures = 0 }
+  const plannerEscalated = consecutiveFailures >= plannerEscalateAfter
+  const effectivePlanner = plannerEscalated ? plannerEscalateTo : plannerModel
+  if (plannerEscalated) {
+    log(`planner escalated to ${effectivePlanner} (${consecutiveFailures} consecutive failed runs)`)
+  }
 
   const runPhase = async (phase, initialPrompt, model, reasoningEffort) => {
     const lock = lockForPhase(phase, workspace)
@@ -341,7 +361,26 @@ export async function runRelay(input) {
   }
 
   try {
-    const planResult = await runPhase('plan', plannerPrompt(task), plannerModel, plannerReasoningEffort)
+    // Plan phase: reuse an exact-match stored plan (same normalized task),
+    // otherwise plan on the (possibly escalated) planner and persist on success.
+    const normalizedTask = String(task).trim().toLowerCase().replace(/\s+/g, ' ')
+    let storedPlan = null
+    if (planReuse && input.planStore) {
+      try { storedPlan = await input.planStore.load(workspace) } catch { storedPlan = null }
+    }
+    let planResult
+    if (storedPlan && storedPlan.plan && storedPlan.task === normalizedTask) {
+      log('plan reused (stored plan matches this task exactly)')
+      meta.planReused = true
+      planResult = { value: storedPlan.plan }
+    } else {
+      planResult = await runPhase('plan', plannerPrompt(task), effectivePlanner, plannerReasoningEffort)
+      if (!('failed' in planResult) && input.planStore) {
+        try {
+          await input.planStore.save(workspace, { task: normalizedTask, plan: planResult.value, at: Date.now() })
+        } catch { /* a store write must never fail a run */ }
+      }
+    }
     if ('failed' in planResult) return planResult.failed
     const plan = planResult.value
 
@@ -409,4 +448,25 @@ export async function runRelay(input) {
       heldLocks: held.slice(),
     }
   }
+}
+
+/**
+ * Public entry: runs the relay, then records the outcome for planner
+ * escalation and attaches the planReused flag. State recording must never
+ * break a run — failures are swallowed (corrupt-as-empty by contract).
+ * @param {Parameters<typeof runRelayInner>[0]} input
+ * @returns {Promise<object>} the relay report + planReused
+ */
+export async function runRelay(input) {
+  const meta = { planReused: false }
+  const out = await runRelayInner(input, meta)
+  if (input.stateStore && input.workspace) {
+    try {
+      const prev = await input.stateStore.load(input.workspace)
+      const previous = Number(prev?.consecutiveFailures) || 0
+      const next = out.ok ? { consecutiveFailures: 0 } : { consecutiveFailures: previous + 1 }
+      await input.stateStore.save(input.workspace, next)
+    } catch { /* recording must never break the relay */ }
+  }
+  return { ...out, planReused: meta.planReused }
 }

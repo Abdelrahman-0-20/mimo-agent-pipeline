@@ -172,6 +172,26 @@ BENCH_MODELS=mimo-v2.6-pro node benchmark/run.mjs # a single model
 BENCH_EFFORTS=off,low,medium,high node benchmark/run.mjs  # effort sweep (v0.5)
 ```
 
+## Efficiency: flash-planner + plan-reuse (v1.2)
+
+The relay's planner ran Pro@high on **every** run — the fixed premium your M1b session bled (~40 min across three timeouts). Two changes, both **pre-registered** (goal `0b81dea9`) with gates before shipping:
+
+| Lever | Mechanism |
+|---|---|
+| **Flash-planner** | `plannerModel: mimo-v2.6-flash` by default (plan quality protected by the builder+verifier below it); **evidence-based escalation**: ≥2 consecutive failed runs → plan on `mimo-v2.6-pro` until a run succeeds (counter in `mimo-relay-state.json`, corrupt-as-empty) |
+| **Plan-reuse** | The last successful plan per workspace (`mimo-relay-plan.json`, normalized-task match) is reused verbatim — the planner phase is skipped entirely on an identical re-run (`planReused: true` in the report) |
+
+**Gate results (measured, not promised):**
+
+- **Parity: 4/4** — flash-planner outcomes matched the recorded Pro baseline exactly (clean 2/2 pass, deterministic-defect 2/2 caught)
+- **Reuse: pass** — an identical consecutive rerun reported `planReused: true`, spawned zero planners, and ran the stored plan verbatim
+- **Timing: honest null** — totals landed at **10–14 min vs the Pro baseline's 8–17**: within range, *not* a clear win on verify-only tasks, where repeated gate runs (4–5 pytest passes per run) dominate the wall clock. The planner-phase saving is real but masked at this task shape; the win shows on plan-heavy work. Recorded, not spun.
+- **Plan style differs** (expected): Flash plans are more elaborate (one added a `pip install` line — harmless here since deps were already satisfied; one added strict git-porcelain checks). Outcomes matched; content is not identical to Pro's.
+
+**Known limitation:** the store keeps only the *last* plan — interleaved different tasks overwrite each other (last-plan-wins), so reuse applies to consecutive identical re-runs, not alternating ones.
+
+**Tests:** relay **36/36** (reuse: match/mismatch/disabled/corrupt; escalation: threshold/reset/increment).
+
 ## Self-consistency verifier (Phase 3) — mechanism proven, gate not met
 
 `mimo_relay` gained an optional **`selfConsistency`** input (`off | hard | always`): the verifier runs twice in independent contexts, and `reconcileVerify` decides — both pass → pass; both fail → fail (union of defects); **mixed → `inconclusive` with `ok:false`** (human review, never a third run). `hard` doubles only when the plan lists ≥ `hardMinFiles` (default 5) files. Shipped **default `off`**.

@@ -497,3 +497,106 @@ test('selfConsistency hard: small plan stays single, big plan doubles', async ()
   assert.equal(await countVerify(PLAN), 1, 'plan files < hardMinFiles -> single')
   assert.equal(await countVerify(BIG_PLAN), 2, 'plan files >= hardMinFiles -> double')
 })
+
+// ---- Workstream A: plan-reuse + planner escalation (pre-registered) ----
+function memStores() {
+  const plans = new Map()
+  const states = new Map()
+  return {
+    planStore: {
+      load: async (ws) => { const v = plans.get(ws); if (v === 'CORRUPT') throw new Error('bad json'); return v },
+      save: async (ws, entry) => { plans.set(ws, entry) },
+      _raw: plans,
+    },
+    stateStore: {
+      load: async (ws) => { const v = states.get(ws); if (v === 'CORRUPT') throw new Error('bad json'); return v },
+      save: async (ws, entry) => { states.set(ws, entry) },
+      _raw: states,
+    },
+  }
+}
+
+test('plan reuse: an identical task skips the planner and reports planReused', async () => {
+  const stores = memStores()
+  const observed = []
+  const spawn = fakeSpawn(happyScript, { observed })
+  const base = { ...BASE, planReuse: true, planStore: stores.planStore, stateStore: stores.stateStore, spawn, locks: new LockRegistry() }
+  const first = await runRelay(base)
+  assert.equal(first.ok, true)
+  assert.equal(first.planReused, false)
+  assert.equal(observed.filter((o) => o.role === 'planner').length, 1)
+  const second = await runRelay(base)
+  assert.equal(second.ok, true)
+  assert.equal(second.planReused, true, 'second run must reuse the stored plan')
+  assert.equal(observed.filter((o) => o.role === 'planner').length, 1, 'no second planner spawn')
+})
+
+test('plan reuse: a different task plans anew', async () => {
+  const stores = memStores()
+  const observed = []
+  const spawn = fakeSpawn(happyScript, { observed })
+  await runRelay({ ...BASE, planStore: stores.planStore, stateStore: stores.stateStore, spawn, locks: new LockRegistry() })
+  const other = await runRelay({ ...BASE, task: 'A completely different task', planStore: stores.planStore, stateStore: stores.stateStore, spawn, locks: new LockRegistry() })
+  assert.equal(other.planReused, false)
+  assert.equal(observed.filter((o) => o.role === 'planner').length, 2)
+})
+
+test('plan reuse: disabled plans anew despite an exact match', async () => {
+  const stores = memStores()
+  const observed = []
+  const spawn = fakeSpawn(happyScript, { observed })
+  const opts = { planStore: stores.planStore, stateStore: stores.stateStore, spawn, locks: new LockRegistry() }
+  await runRelay({ ...BASE, ...opts })
+  const again = await runRelay({ ...BASE, ...opts, planReuse: false })
+  assert.equal(again.planReused, false)
+  assert.equal(observed.filter((o) => o.role === 'planner').length, 2)
+})
+
+test('plan reuse: a corrupt store plans afresh instead of crashing', async () => {
+  const stores = memStores()
+  stores.planStore._raw.set(WORKSPACE, 'CORRUPT')
+  const observed = []
+  const report = await runRelay({ ...BASE, planStore: stores.planStore, stateStore: stores.stateStore, spawn: fakeSpawn(happyScript, { observed }), locks: new LockRegistry() })
+  assert.equal(report.ok, true)
+  assert.equal(report.planReused, false)
+  assert.equal(observed.filter((o) => o.role === 'planner').length, 1)
+})
+
+test('plan is saved after a successful plan phase even when the build fails later', async () => {
+  const stores = memStores()
+  const script = { planner: { structured: PLAN }, builder: { structured: { status: 'fail', summary: 'real failure' } } }
+  const report = await runRelay({ ...BASE, planStore: stores.planStore, stateStore: stores.stateStore, spawn: fakeSpawn(script), locks: new LockRegistry() })
+  assert.equal(report.ok, false)
+  assert.ok(stores.planStore._raw.has(WORKSPACE), 'plan persisted despite later failure')
+  assert.equal(stores.planStore._raw.get(WORKSPACE).plan.testPlan, PLAN.testPlan)
+})
+
+test('planner escalation:2 consecutive failures -> planner spawns on the escalation model; success resets', async () => {
+  const stores = memStores()
+  stores.stateStore._raw.set(WORKSPACE, { consecutiveFailures: 2 })
+  const observed = []
+  const okRun = await runRelay({ ...BASE, plannerModel: 'flash-test', plannerEscalateTo: 'pro-test', plannerEscalateAfter: 2, planStore: stores.planStore, stateStore: stores.stateStore, spawn: fakeSpawn(happyScript, { observed }), locks: new LockRegistry() })
+  assert.equal(okRun.ok, true)
+  const plannerCalls = observed.filter((o) => o.role === 'planner')
+  assert.equal(plannerCalls.length, 1)
+  assert.equal(plannerCalls[0].model, 'pro-test', 'escalated model used')
+  assert.deepEqual(stores.stateStore._raw.get(WORKSPACE), { consecutiveFailures: 0 }, 'success resets the counter')
+})
+
+test('planner escalation: below threshold plans on the configured model', async () => {
+  const stores = memStores()
+  stores.stateStore._raw.set(WORKSPACE, { consecutiveFailures: 1 })
+  const observed = []
+  await runRelay({ ...BASE, plannerModel: 'flash-test', plannerEscalateTo: 'pro-test', plannerEscalateAfter: 2, planStore: stores.planStore, stateStore: stores.stateStore, spawn: fakeSpawn(happyScript, { observed }), locks: new LockRegistry() })
+  assert.equal(observed.filter((o) => o.role === 'planner')[0].model, 'flash-test')
+  assert.deepEqual(stores.stateStore._raw.get(WORKSPACE), { consecutiveFailures: 0 })
+})
+
+test('a failed run increments the consecutive-failure counter', async () => {
+  const stores = memStores()
+  stores.stateStore._raw.set(WORKSPACE, { consecutiveFailures: 0 })
+  const script = { planner: { structured: PLAN }, builder: { structured: { status: 'fail', summary: 'real failure' } } }
+  const report = await runRelay({ ...BASE, planStore: stores.planStore, stateStore: stores.stateStore, spawn: fakeSpawn(script), locks: new LockRegistry() })
+  assert.equal(report.ok, false)
+  assert.deepEqual(stores.stateStore._raw.get(WORKSPACE), { consecutiveFailures: 1 })
+})

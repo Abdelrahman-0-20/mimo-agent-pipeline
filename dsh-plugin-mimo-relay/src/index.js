@@ -20,6 +20,8 @@
  */
 import { LockRegistry } from './locks.js'
 import { runRelay } from './relay.js'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 /**
  * Activate only after the tools service exists. Without this edge, a cold
@@ -32,7 +34,10 @@ export const inject = ['tools']
 /** Plugin defaults; the Config schema fills every omitted field with these. */
 const DEFAULTS = {
   provider: undefined,
-  plannerModel: 'mimo-v2.6-pro',
+  plannerModel: 'mimo-v2.6-flash',
+  plannerEscalateTo: 'mimo-v2.6-pro',
+  plannerEscalateAfter: 2,
+  planReuse: true,
   workerModel: 'mimo-v2.6-flash',
   plannerReasoningEffort: 'high',
   workerReasoningEffort: null,
@@ -89,6 +94,21 @@ export const Config = {
       const value = { ...DEFAULTS }
 
       nonEmptyString(input, 'plannerModel', issues, value)
+      nonEmptyString(input, 'plannerEscalateTo', issues, value)
+      if (input.plannerEscalateAfter !== undefined) {
+        if (!Number.isInteger(input.plannerEscalateAfter) || input.plannerEscalateAfter < 1 || input.plannerEscalateAfter > 10) {
+          issues.push(issue('plannerEscalateAfter', 'plannerEscalateAfter must be an integer between1 and10'))
+        } else {
+          value.plannerEscalateAfter = input.plannerEscalateAfter
+        }
+      }
+      if (input.planReuse !== undefined) {
+        if (typeof input.planReuse !== 'boolean') {
+          issues.push(issue('planReuse', 'planReuse must be a boolean'))
+        } else {
+          value.planReuse = input.planReuse
+        }
+      }
       nonEmptyString(input, 'workerModel', issues, value)
       effortField(input, 'plannerReasoningEffort', issues, value)
       effortField(input, 'workerReasoningEffort', issues, value)
@@ -388,6 +408,17 @@ export function apply(ctx, config) {
           locks,
           spawn,
           plannerModel: config.plannerModel,
+          plannerEscalateTo: config.plannerEscalateTo,
+          plannerEscalateAfter: config.plannerEscalateAfter,
+          planReuse: config.planReuse,
+          planStore: {
+            load: async (ws) => JSON.parse(await readFile(join(ws, 'mimo-relay-plan.json'), 'utf8')),
+            save: async (ws, entry) => { await writeFile(join(ws, 'mimo-relay-plan.json'), `${JSON.stringify(entry, null, 2)}\n`) },
+          },
+          stateStore: {
+            load: async (ws) => JSON.parse(await readFile(join(ws, 'mimo-relay-state.json'), 'utf8')),
+            save: async (ws, entry) => { await writeFile(join(ws, 'mimo-relay-state.json'), `${JSON.stringify(entry, null, 2)}\n`) },
+          },
           workerModel: config.workerModel,
           plannerReasoningEffort: config.plannerReasoningEffort,
           workerReasoningEffort: config.workerReasoningEffort,
