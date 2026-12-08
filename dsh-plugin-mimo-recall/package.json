@@ -1,0 +1,28 @@
+{
+  "name": "dsh-plugin-mimo-recall",
+  "version": "1.0.0",
+  "description": "Proactive memory recall: injects the most relevant memory entities into the system prompt of main sessions (relay children excluded), behind a config toggle. Part of the mimo-agent-pipeline.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "mcp",
+    "memory",
+    "recall",
+    "context",
+    "ai-agents"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

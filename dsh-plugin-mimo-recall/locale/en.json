@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Memory recall",
+    "description": "Injects relevant prior decisions from the memory graph into the prompt."
+  }
+}

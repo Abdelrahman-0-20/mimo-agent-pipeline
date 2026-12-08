@@ -1,0 +1,9 @@
+# mimo-agent-pipeline — proactive memory recall (B2).
+# Default OFF in code; the env expression is the A/B switch (MIMO_RECALL=1
+# enables). Flip to `enabled: true` only if the pre-registered A/B gate passes.
+- insert:
+    - id: mimo-recall
+      name: dsh-plugin-mimo-recall
+      config:
+        enabled: !!js process.env.MIMO_RECALL === '1'
+        maxEntities: 5
