@@ -1,0 +1,107 @@
+{
+  "meta": {
+    "date": "2026-12-08T14:25:48.909Z",
+    "rule": "PROMOTE iff accuracy(on) >= accuracy(off) AND totalTokens(on) < totalTokens(off)",
+    "conditions": "MIMO_RECALL=1 vs unset; flash@low; identical4-question set whose answers were verified present in memory.jsonl at design time",
+    "preRegistered": true
+  },
+  "aggregate": {
+    "on": {
+      "accuracy": "4/4",
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 109561,
+      "errors": 0
+    },
+    "off": {
+      "accuracy": "4/4",
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 181961,
+      "errors": 0
+    }
+  },
+  "verdict": "PROMOTE (default on)",
+  "results": [
+    {
+      "id": "effort-default",
+      "recall": "on",
+      "correct": true,
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 43617,
+      "completed": true,
+      "answer": "**`low`** — `reasoningEffort: low` is the adapter default after the v0.5 effort sweep, shipped in `config/cordis.patch.yml.example` under `agent-default-model.config.reasoningEffort` ([README.md:144-165](README.md)).\n\n**Why:**\n\n1. **It was chosen by a pre-registered rule, applied as written** (registered before the data was opened): *promote effort `E` iff per-task quality ≥ `off` on all 13 tasks AND median token cost ≤ 2× `off`; ties → cheaper.*\n\n2. **It's the only level that qualified:**\n\n| Effort | Quality | Output tok | Avg wall | Rule verdict |\n|---|---|---|---|---|\n| `off` | 12/13 | 9,82"
+    },
+    {
+      "id": "selfconsistency-default",
+      "recall": "on",
+      "correct": true,
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 31696,
+      "completed": true,
+      "answer": "**`hard`** — since the B1 experiment, `mimo_relay`'s default `selfConsistency` mode is `hard`.\n\nWhat that means: the verifier is run twice in independent contexts (double-verify), but only when the plan lists ≥ `hardMinFiles` files (default 5); smaller plans still get a single verifier run. On disagreement the result is `inconclusive` with `ok:false` — human review, never a third run.\n\nEvidence in the repo:\n\n- **`dsh-plugin-mimo-relay/src/index.js:60`** — the config default:\n  ```js\n  selfConsistency: 'hard', // B1 gates passed: 2<3 escapes, 2 inconclusive, 0 false-inc (results-b1)\n  hardMinFi"
+    },
+    {
+      "id": "style-verdict",
+      "recall": "on",
+      "correct": true,
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 17442,
+      "completed": true,
+      "answer": "**No — the style/behavior prompt section was not promoted.** It shipped disabled (opt-in via `MIMO_STYLE=1`, off by default in both carriers).\n\n**Judge delta: `0.000`** on the composite (4.375 with style vs 4.375 without), against a pre-registered promotion gate of **+0.5** — so the pre-registered rule returned **DO NOT PROMOTE (ship disabled)**.\n\nPer [`benchmark/style-eval-results.json`](benchmark/style-eval-results.json) (8 prompts × with/without, judge `mimo-v2.6-pro @ high`):\n\n| Condition | Composite | fluff | sycophancy | directness |\n|---|---|---|---|---|\n| with style | 4.375 | 4.25 | 4."
+    },
+    {
+      "id": "relay-roles",
+      "recall": "on",
+      "correct": true,
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 16806,
+      "completed": true,
+      "answer": "The three roles in the mimo relay are:\n\n1. **Planner** — plans the task (a plan-only read task still runs all three phases).\n2. **Builder** — does the actual implementation work.\n3. **Verifier** — an *independent* verifier that checks the work; `ok: true` only when it passes with `report.verify.defects: []`.\n\nEach `mimo_relay({task})` call runs one Planner → Builder → Verifier cycle in the current working directory. Note that escalation state is tracked per `<workspace>:<role>`, so e.g. a builder's failed rounds never escalate the planner."
+    },
+    {
+      "id": "effort-default",
+      "recall": "off",
+      "correct": true,
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 85306,
+      "completed": true,
+      "answer": "**`reasoningEffort: low`** — it's the adapter default set in `config/cordis.patch.yml.example:44` (`agent-default-model.config.reasoningEffort`), promoted by the v0.5 effort sweep's **pre-registered rule** (written before the data was opened, `README.md:157`):\n\n> *Promote effort `E` to default iff `quality(E) ≥ quality(off)` on all 13 tasks AND median token cost ≤ 2× `off`; if two qualify, pick the cheaper.*\n\n**The sweep** (`benchmark/results-effort.json`, same Flash model, same 13 tasks, effort swept `off → low → medium → high`):\n\n| Effort | Quality | Output tok | Avg wall | Rule verdict |\n|-"
+    },
+    {
+      "id": "selfconsistency-default",
+      "recall": "off",
+      "correct": true,
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 31170,
+      "completed": true,
+      "answer": "**`hard`** — after the B1 experiment, `mimo_relay`'s default `selfConsistency` mode is `hard`.\n\n**What that means:** the verifier runs twice in independent contexts (double-verify) **only when the plan lists ≥ `hardMinFiles` (default 5) files**; otherwise a single verifier run. On disagreement between the two runs, `reconcileVerify` reports `inconclusive` with `ok:false` — human review required, never a third run and never a silent green.\n\n**Evidence in the repo:**\n\n- `dsh-plugin-mimo-relay/src/index.js:60` — `selfConsistency: 'hard', // B1 gates passed:2<3 escapes,2 inconclusive,0 false-inc ("
+    },
+    {
+      "id": "style-verdict",
+      "recall": "off",
+      "correct": true,
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 48616,
+      "completed": true,
+      "answer": "**No — it was not promoted. The judge delta was exactly `0.000`.**\n\nSource: [`benchmark/style-eval-results.json`](benchmark/style-eval-results.json) and the [README \"Style section (Phase 2)\" notes](README.md) — pre-registered protocol (commit `9169b20`, committed before any data): 8 prompts × with/without, judge `mimo-v2.6-pro @ high`, three 0–5 criteria, **promote iff delta ≥ +0.5**.\n\n| Condition | Composite | fluff | sycophancy | directness |\n|---|---|---|---|---|\n| with style | **4.375** | 4.25 | 4.25 | 4.625 |\n| without | **4.375** | 4.125 | 4.625 | 4.375 |\n| **delta** | **0.000** (needed "
+    },
+    {
+      "id": "relay-roles",
+      "recall": "off",
+      "correct": true,
+      "memoryCalls": 0,
+      "toolCalls": 0,
+      "totalTokens": 16869,
+      "completed": true,
+      "answer": "The three roles in the **mimo relay** (`mimo_relay`) are:\n\n1. **Planner** — reads the task and produces the plan/spec.\n2. **Builder** — does the actual implementation work (edits, commands) in the current working directory.\n3. **Verifier** — an *independent* verification pass that runs the gates and reports defects; only when it passes is `ok: true` returned (`report.verify.defects: []`).\n\nA relay cycle runs all three phases in order — even a plan-only read task still goes through all three — and returns `{ok, phase, reason, report}`. Escalation state (Flash ↔ Pro) is tracked per `<workspace>:"
+    }
+  ]
+}

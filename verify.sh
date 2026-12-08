@@ -31,6 +31,7 @@ check "mimo-escalator"         "MiMo auto-escalation plugin (Flash->Pro, 2 strik
 check "mimo-relay"             "Multi-agent relay (Planner->Builder->Verifier)"
 check "serverName: context7"   "context7 live-docs connector"
 check "mimo-think"           "MiMo thinking enhancer (prompt boost + mimo_think)"
+check "mimo-recall"          "Memory recall (proactive prompt injection)"
 
 # Bundle patches must parse. Same workaround as ci.yml: strip the Loader-evaluated
 # '!!js ' prefixes first — js-yaml's default schema rejects the tag on files that

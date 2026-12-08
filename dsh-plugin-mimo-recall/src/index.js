@@ -15,6 +15,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseMemoryJsonl, scoreEntities, renderRecall } from './recall.js'
 
+/** Ordering only: agents must exist before apply lists them (cold-boot rule). */
+export const inject = ['agents']
+
 /** Presets whose prompts must never grow a recall section. */
 const ROLE_PRESETS = new Set(['planner', 'builder', 'verifier', 'scout'])
 

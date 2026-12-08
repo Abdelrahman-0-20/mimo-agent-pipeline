@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "description": "Proactive memory recall: injects the most relevant memory entities into the system prompt of main sessions (relay children excluded), behind a config toggle. Part of the mimo-agent-pipeline.",
   "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
   "license": "MIT",
   "keywords": [
     "dsh",

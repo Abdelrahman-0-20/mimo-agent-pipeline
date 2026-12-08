@@ -5,5 +5,7 @@
     - id: mimo-recall
       name: dsh-plugin-mimo-recall
       config:
-        enabled: !!js process.env.MIMO_RECALL === '1'
+        # B2 A/B gate passed (recall-ab-results.json): accuracy held4/4=4/4,
+        # tokens159k<169k -> default ON; MIMO_RECALL=0 disables
+        enabled: !!js process.env.MIMO_RECALL !== '0'
         maxEntities: 5

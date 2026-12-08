@@ -40,10 +40,11 @@ flowchart TD
 | [`config/cordis.patch.yml.example`](config/cordis.patch.yml.example) | Pipeline config template — MiMo routes + reasoning levels + 4 MCP servers (sanitized) |
 | [`config/settings.yaml.example`](config/settings.yaml.example) | Same routing in DSH's `settings.yaml` style |
 | [`install.sh`](install.sh) | Installs the 3 MichengAI plugins + the local escalator, relay & think bundles + pinned memory server |
-| [`verify.sh`](verify.sh) | Exit-code-0 gate: proves all 12 components mounted via `dsh --dump-config` |
+| [`verify.sh`](verify.sh) | Exit-code-0 gate: proves all 13 components mounted via `dsh --dump-config` |
 | [`dsh-plugin-mimo-escalator/`](dsh-plugin-mimo-escalator/) | **Original plugin (v0.3–v0.6)** — auto Flash↔Pro escalation with hysteresis, per-role `<workspace>:<role>` state keys, persistence, metrics, CI-status detection, thinking-off-on-discovery effort policy, standalone stdio MCP server (`mcp-server.mjs`) · `npm test` |
 | [`dsh-plugin-mimo-relay/`](dsh-plugin-mimo-relay/) | **Original plugin (v0.5/v0.6)** — `mimo_relay` tool: Planner→Builder→Verifier over the `spawn` backend with role presets, connector locks, schema-checked handoff, per-role tool scoping (builder 85 → 9 schemas) · `npm test` |
 | [`dsh-plugin-mimo-think/`](dsh-plugin-mimo-think/) | **Original plugin (v0.1)** — reasoning enhancer: prompt-scoring effort boost (hysteresis + TTL, re-asserts on work), `mimo_think` deep-reasoning child (Pro @ high, read-only, structured verdict), `mthink_status` metrics · `npm test` |
+| [`dsh-plugin-mimo-recall/`](dsh-plugin-mimo-recall/) | **Original plugin (B2)** — proactive memory recall: dynamic prompt section with the top relevant memory entities for main sessions (relay children excluded), off-by-default config, zero-overlap = empty section · `npm test` |
 | [`skills/mimo-agent-pipeline/`](skills/mimo-agent-pipeline/) | **Skill** — teaches any fresh session to run and recover the pipeline: `mimo_relay` / `mescal_status` / `mimo_think`, the escalator rules, the bare-command counting rule, continuation pattern, eval-gate rules |
 | [`skills/dsh-plugin-authoring/`](skills/dsh-plugin-authoring/) | **Skill** — the plugin-authoring manual: anatomy, config pattern, the6 verified extension points, agent presets, integration gate checklist,7 named failure modes |
 | [`benchmark/`](benchmark/) | **v0.4/v0.5 benchmark** — identical tasks via `dsh headless --json`; model A/B in `results.json`, **effort A/B** (off/low/medium/high) in `results-effort.json` |
@@ -57,7 +58,7 @@ git clone https://github.com/Abdelrahman-0-20/mimo-agent-pipeline.git
 cd mimo-agent-pipeline
 ./install.sh                              # plugins + escalator + relay + memory server
 # merge config/cordis.patch.yml.example into $DSH_HOME/profiles/<profile>/cordis.patch.yml
-./verify.sh                               # must print 12x PASS and exit 0
+./verify.sh                               # must print 13x PASS and exit 0
 ```
 
 Then restart `dsh web` and hard-refresh the browser.
@@ -172,6 +173,19 @@ BENCH_MODELS=mimo-v2.6-pro node benchmark/run.mjs # a single model
 BENCH_EFFORTS=off,low,medium,high node benchmark/run.mjs  # effort sweep (v0.5)
 ```
 
+## Proactive memory recall (B2) — shipped ON
+
+`dsh-plugin-mimo-recall` injects the **top memory entities relevant to the latest user message** into the system prompt — a *dynamic* section (DSH's `systemPrompt.section` accepts a function evaluated at every assembly), relay children excluded (role prompts stay lean), top-5 bounded, zero-overlap = empty section, errors degrade to empty.
+
+**Pre-registered A/B** ([`benchmark/recall-ab-results.json`](benchmark/recall-ab-results.json)):4 questions whose answers live in `memory.jsonl`, flash@low, `MIMO_RECALL=1` vs `0` — the only variable.
+
+| Condition | Accuracy | Memory-tool calls | Total tokens |
+|---|---|---|---|
+| recall ON | **4/4** | 0 | **109,561** |
+| recall OFF | **4/4** | 0 | 181,961 |
+
+**Rule (accuracy not lower AND tokens lower): MET → default ON.** The win is **−40% tokens**: without in-context facts the model wanders to reach the same answers. Honest disclosures: the first A/B ran on a plugin that *failed to activate* (missing `main`/`exports`, then missing `inject` — caught by the install diagnostic, voided, re-run after fixes); activation is now proven differentially (ON quotes the injected section verbatim, OFF answers `NONE`); one question (judge-delta) proved guessable, so accuracy ties were expected and the token axis carries the decision.
+
 ## Self-consistency v2 (B1) — promoted to default `hard`
 
 Iteration 1 failed because the **builder re-ran the gates** (5–20 attempts per run) and caught flaky defects before the verifier ever saw them. B1 applied the design lesson: the builder is now **inspection-only** (explicitly forbidden from running tests/gates), so the seeded p=0.5 coin is decided **at verify level only**.
@@ -256,7 +270,7 @@ PASS  Multi-agent relay (Planner->Builder->Verifier)
 PASS  context7 live-docs connector
 PASS  MiMo thinking enhancer (prompt boost + mimo_think)
 PASS  cordis.patch.yml files parse (!!js stripped)
-12 passed, 0 failed
+13 passed, 0 failed
 ```
 
 ## Continuous integration
@@ -303,7 +317,7 @@ Four levers, each verified live:
   # optional: MIMO_ESCALATOR_STATE=... MIMO_ESCALATOR_THRESHOLD=2 MIMO_ESCALATOR_DEMOTE_THRESHOLD=2
   ```
 
-**Evidence:** 42 escalator + 20 relay + 74 think tests (`node --test`, exit 0); `verify.sh` **12/12**; a live effort off/on cycle with persisted tokenMeter samples; a live relay re-run under scoping (plan → build `pass` → verifier `defects: []`, all locks released).
+**Evidence:** 42 escalator + 20 relay + 74 think tests (`node --test`, exit 0); `verify.sh` **13/13**; a live effort off/on cycle with persisted tokenMeter samples; a live relay re-run under scoping (plan → build `pass` → verifier `defects: []`, all locks released).
 
 ## Thinking enhancer (v1.1, shipped)
 

@@ -33,7 +33,7 @@ function runQuestion(question, recallOn) {
     else delete env.MIMO_RECALL
     const child = spawn(
       DSH_CLI,
-      ['headless', '--json', '--approval-policy', 'never', question.prompt],
+      ['headless', '--patch', join(HERE, 'model-overlay.yml'), '--json', '--approval-policy', 'never', question.prompt],
       { env, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
     )
     let out = ''

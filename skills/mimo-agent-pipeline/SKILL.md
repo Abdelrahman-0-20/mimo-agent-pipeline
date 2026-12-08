@@ -18,6 +18,7 @@ You are working inside (or with) an autonomous engineering pipeline: a cheap-by-
 
 - **Tier escalator:** 2 consecutive failed verification rounds → `mimo-v2.6-pro` (high reasoning); 2 consecutive passes → back to `mimo-v2.6-flash`. State is per `<workspace>:<role>` in `mimo-escalator-state.json` (72 h TTL) — a builder's failures never escalate the planner.
 - **Effort policy:** 3+ consecutive read-only tools (read/grep/docs lookups) → `reasoningEffort: off`; the first work command (bash/edit/write) restores the saved effort immediately. Samples with cache-read tokens are recorded for measurement.
+- **Memory recall:** `dsh-plugin-mimo-recall` injects the top memory entities relevant to your latest message straight into the prompt (relay children excluded) — if relevant prior decisions appear in-context, you don't need to search for them; `MIMO_RECALL=0` disables it.
 - **Thinking boost (predictive):** every incoming prompt is scored; a score ≥ 4 (design/debug/analysis/security/code signals + length) raises `reasoningEffort` to `high` until a trivial prompt (≤ 1) arrives 30 minutes after the last hard one. Work tool results re-assert an active boost; discovery reads never do, so effort still goes `off` during read streaks. The boost never switches models and never overrides a manual `/model`.
 
 ## Eval gate (the scorer is measured, not guessed)
