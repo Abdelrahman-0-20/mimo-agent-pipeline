@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SearXNG search",
+    "description": "Registers a free self-hosted SearXNG provider on the web seam so web_search works without DeepSeek balance."
+  }
+}

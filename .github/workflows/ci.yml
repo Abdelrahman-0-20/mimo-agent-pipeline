@@ -27,6 +27,7 @@ jobs:
           npx -y js-yaml@5.5.0 <(sed 's/!!js //g' dsh-plugin-mimo-relay/cordis.patch.yml) > /dev/null && echo "relay patch OK"
           npx -y js-yaml@5.5.0 dsh-plugin-mimo-think/cordis.patch.yml > /dev/null && echo "think patch OK"
           npx -y js-yaml@5.5.0 dsh-plugin-mimo-recall/cordis.patch.yml > /dev/null && echo "recall patch OK"
+          npx -y js-yaml@5.5.0 dsh-plugin-web-search-searxng/cordis.patch.yml > /dev/null && echo "searxng patch OK"
           npx -y js-yaml@5.5.0 <(sed 's/!!js //g' benchmark/model-overlay.yml) > /dev/null && echo "benchmark overlay OK"
 
       - name: Secret scan
@@ -91,6 +92,10 @@ jobs:
       - name: node --test (recall bundle)
         run: npm test
         working-directory: dsh-plugin-mimo-recall
+
+      - name: node --test (searxng search bundle)
+        run: npm test
+        working-directory: dsh-plugin-web-search-searxng
 
       - name: eval gate (mimo-think scorer)
         run: node dsh-plugin-mimo-think/eval/run.mjs --json > eval-artifact.json
