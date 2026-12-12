@@ -36,8 +36,8 @@ log "Installing local think bundle (dsh-plugin-mimo-think)"
 log "Installing local recall bundle (dsh-plugin-mimo-recall)"
 "$DSH_BIN" plugin --profile "$PROFILE" add "$SCRIPT_DIR/dsh-plugin-mimo-recall"
 
-log "Installing local searxng search bundle (dsh-plugin-web-search-searxng)"
-"$DSH_BIN" plugin --profile "$PROFILE" add "$SCRIPT_DIR/dsh-plugin-web-search-searxng"
+log "Installing local web-search bundle (dsh-plugin-web-search)"
+"$DSH_BIN" plugin --profile "$PROFILE" add "$SCRIPT_DIR/dsh-plugin-web-search"
 
 log "Installing pinned memory MCP server (@modelcontextprotocol/server-memory@2026.7.4)"
 npm install -g @modelcontextprotocol/server-memory@2026.7.4
