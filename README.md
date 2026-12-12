@@ -23,7 +23,7 @@
 - **Cheap-by-default model routing** — subagents and daily edits run on `mimo-v2.6-flash`; hard work runs on `mimo-v2.6-pro` with high reasoning. Escalate manually with `/model`, or let **`dsh-plugin-mimo-escalator`** (this repository's original code) do it automatically: two consecutive failed verification rounds promote to Pro, two consecutive passes return to Flash.
 - **Persistent memory** — a knowledge-graph MCP server that survives across sessions.
 - **Independent verification** — `/review` grades your diff with a separate agent; `AGENTS.md` forbids "done" until tests, linter, and typechecker all exit `0`.
-- **Three-engine web search** — `dsh-plugin-web-search` registers SearXNG, Brave Search, and DuckDuckGo providers with automatic failover so `web_search` works without DeepSeek account balance.
+- **Two free engines, working together** — `dsh-plugin-web-search` queries SearXNG and DuckDuckGo in parallel, merges the results (URL-deduped, SearXNG priority), and keeps searching if either engine fails — no keys, no quota, no DeepSeek balance.
 - **331 summonable experts** via the Agency Agents plugin.
 - **Measured, not assumed** — a real Flash-versus-Pro benchmark (raw data committed) plus CI that reproduces the entire pipeline on a clean machine.
 - **Two skills ship with it** — any fresh session starts already knowing how to run, recover, and extend the pipeline (`skills/mimo-agent-pipeline`, `skills/dsh-plugin-authoring`).
@@ -40,7 +40,7 @@ flowchart TD
     DSH -->|MCP| M[(memory<br/>knowledge graph)]
     DSH -->|MCP| GH[github<br/>PRs + issues + CI status]
     DSH -->|MCP| PW[playwright<br/>screenshots -> vision]
-    DSH -->|web_search| SX[auto failover<br/>SearXNG · Brave · DuckDuckGo]
+    DSH -->|web_search| SX[parallel merge<br/>SearXNG + DuckDuckGo]
     DSH --> EX[Agency Agents<br/>331 experts + /review + /simplify]
 ```
 
@@ -59,7 +59,7 @@ flowchart TD
 | [`dsh-plugin-mimo-relay/`](dsh-plugin-mimo-relay/) | **Original plugin (v0.5/v0.6)** — `mimo_relay` tool: planner, builder, verifier over the `spawn` backend with role presets, connector locks, schema-checked handoff, per-role tool scoping (builder 85 to 9 schemas) · `npm test` |
 | [`dsh-plugin-mimo-think/`](dsh-plugin-mimo-think/) | **Original plugin (v0.1)** — reasoning enhancer: prompt-scoring effort boost (hysteresis with TTL, re-asserts on work), `mimo_think` deep-reasoning child (Pro at high, read-only, structured verdict), `mthink_status` metrics · `npm test` |
 | [`dsh-plugin-mimo-recall/`](dsh-plugin-mimo-recall/) | **Original plugin (B2)** — proactive memory recall: dynamic prompt section containing the top relevant memory entities for main sessions (relay children excluded), off by default, zero overlap means an empty section · `npm test` |
-| [`dsh-plugin-web-search/`](dsh-plugin-web-search/) | **Original plugin (v0.2)** — three-engine web search with automatic failover: SearXNG (local, free), Brave Search API (free tier), and DuckDuckGo (keyless) providers on the `ctx.web` seam plus an `auto` composite, so `web_search` runs without DeepSeek balance · `npm test` |
+| [`dsh-plugin-web-search/`](dsh-plugin-web-search/) | **Original plugin (v0.3)** — two free engines queried in parallel with merged results: SearXNG (local, unlimited) and DuckDuckGo (keyless) on the `ctx.web` seam plus an `auto` parallel-merge composite, so `web_search` runs without DeepSeek balance · `npm test` |
 | [`skills/mimo-agent-pipeline/`](skills/mimo-agent-pipeline/) | **Skill** — teaches any fresh session to run and recover the pipeline: `mimo_relay`, `mescal_status`, `mimo_think`, the escalator rules, the bare-command counting rule, the continuation pattern, eval-gate rules |
 | [`skills/dsh-plugin-authoring/`](skills/dsh-plugin-authoring/) | **Skill** — the plugin-authoring manual: anatomy, config pattern, the six verified extension points, agent presets, integration gate checklist, seven named failure modes |
 | [`benchmark/`](benchmark/) | **v0.4/v0.5 benchmark** — identical tasks via `dsh headless --json`; model A/B in `results.json`, effort A/B (off/low/medium/high) in `results-effort.json` |
@@ -181,11 +181,11 @@ Four levers, each verified live:
 
 `dsh-plugin-mimo-recall` injects the **top memory entities relevant to the latest user message** into the system prompt — a dynamic section (DSH's `systemPrompt.section` accepts a function evaluated at every assembly), relay children excluded so role prompts stay lean, top-5 bounded, zero overlap means an empty section, errors degrade to empty.
 
-### Web search (three engines)
+### Web search (two free engines)
 
-`dsh-plugin-web-search` registers **four providers** on the `ctx.web` seam — `searxng` (local meta-search container), `brave` (Brave Search API, free tier; the key is read from the `BRAVE_SEARCH_API_KEY` environment variable NAME at call time, so the value never enters config or git), `duckduckgo` (keyless HTML endpoint with captcha detection), and `auto` (a failover composite that walks `autoOrder`, skips unavailable engines, and returns the first success) — so the built-in `web_search` tool never needs the billed DeepSeek Search API. Every provider follows the `WebSearchProvider` contract: `available()` is a pure local check with no network, failures raise `WebError(..., 'WEB_PROVIDER_ERROR')` (the same code the DeepSeek provider uses), and caller cancellation propagates unchanged without triggering failover. Selection is pinned in the profile patch as `web.searchProvider: auto` (an id-targeted override; `fetchProvider` is repeated so replace-semantics can never drop the working HTTP fetch); pin any single engine id to lock one engine. If the plugin is disabled while the pin remains, selection reports `WEB_PROVIDER_CONFIGURED_MISSING` with guidance — fail-visible, never a silent fallback to a billed endpoint.
+`dsh-plugin-web-search` registers **three providers** on the `ctx.web` seam — `searxng` (local meta-search container), `duckduckgo` (keyless HTML endpoint with captcha detection), and `auto` (a parallel-merge composite: every available engine fires at once, results merge in `autoOrder` priority with cross-engine URL dedupe, and one engine failing never loses the search) — so the built-in `web_search` tool runs on two engines that are both completely free, with no keys anywhere in configuration. Every provider follows the `WebSearchProvider` contract: `available()` is a pure local check with no network, failures raise `WebError(..., 'WEB_PROVIDER_ERROR')` (the same code the DeepSeek provider uses), and caller cancellation propagates unchanged without triggering a fallback. Selection is pinned in the profile patch as `web.searchProvider: auto` (an id-targeted override; `fetchProvider` is repeated so replace-semantics can never drop the working HTTP fetch); pin `searxng` or `duckduckgo` to lock one engine. If the plugin is disabled while the pin remains, selection reports `WEB_PROVIDER_CONFIGURED_MISSING` with guidance — fail-visible, never a silent fallback to a billed endpoint.
 
-**Evidence:** 36 tests (`node --test`, exit 0); `verify.sh` gates (schema-aware YAML parse, shell syntax, secret scan); live end-to-end runs against a real SearXNG container. Requires the container: `docker run -d --name searxng -p 127.0.0.1:8888:8080 -v "$PWD/searxng-settings/settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng` (JSON format enabled by the mounted settings).
+**Evidence:** 34 tests (`node --test`, exit 0); `verify.sh` gates (schema-aware YAML parse, shell syntax, secret scan); live end-to-end runs against the parallel-merged engines. Requires the container: `docker run -d --name searxng -p 127.0.0.1:8888:8080 -v "$PWD/searxng-settings/settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng` (JSON format enabled by the mounted settings).
 
 ## Benchmarks and experiments
 
@@ -371,7 +371,7 @@ plugin · unit tests ..................... PASS   node --test (escalator, relay,
 | **v0.7** | **Public launch** — final secret scan, repository goes public, demo GIF, GitHub profile README, repository descriptions | done |
 | **v1.0** | Case study: the pipeline builds a full MLOps project end-to-end via the relay; harder benchmark tasks | done — case study shipped (`breast-cancer-mlops`, [greenfield write-up](docs/case-study-greenfield.md)); benchmark v2/v3 shipped (`results-v2.json`, `results-v3.json`) |
 | **v1.1** | **`dsh-plugin-mimo-think`** — predictive effort boost, `mimo_think` deep-reasoning tool, CI-enforced eval gate; skills; effort A/B benchmark; relay auto-recovery (quota cool-off, contract repair); npm packaging (publish pending the 2FA step) | done |
-| **v1.2** | **Efficiency and search** — flash-planner with plan-reuse; proactive memory recall (B2, default ON); self-consistency default `hard` (B1); **`dsh-plugin-web-search`** — three-engine search provider (SearXNG, Brave, DuckDuckGo) with auto failover | done |
+| **v1.2** | **Efficiency and search** — flash-planner with plan-reuse; proactive memory recall (B2, default ON); self-consistency default `hard` (B1); **`dsh-plugin-web-search`** — two free search engines (SearXNG + DuckDuckGo) queried in parallel with merged results | done |
 
 ## Security
 
@@ -385,6 +385,6 @@ plugin · unit tests ..................... PASS   node --test (escalator, relay,
 - Xiaomi MiMo — `mimo-v2.6-pro` and `mimo-v2.6-flash`
 - [MichengAI/dsh-agency-agents](https://github.com/MichengAI/dsh-agency-agents), `dsh-code-review`, `dsh-simplify` plugins
 - MCP reference servers (memory, github, playwright)
-- [SearXNG](https://github.com/searxng/searxng) — self-hosted meta-search engine · [Brave Search API](https://brave.com/search/api/) · [DuckDuckGo](https://duckduckgo.com/) — the three search backends
+- [SearXNG](https://github.com/searxng/searxng) — self-hosted meta-search engine · [DuckDuckGo](https://duckduckgo.com/) — the two free search backends
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

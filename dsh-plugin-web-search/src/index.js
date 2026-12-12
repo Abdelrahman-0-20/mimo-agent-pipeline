@@ -1,20 +1,21 @@
 /**
- * dsh-plugin-web-search — free self-hosted and keyless web search.
+ * dsh-plugin-web-search — free web search, two engines working together.
  *
- * Registers FOUR providers on the ctx.web seam so the EXISTING web_search
+ * Registers THREE providers on the ctx.web seam so the EXISTING web_search
  * tool runs without the billed DeepSeek Search API — same tool, same result
  * shape, zero DeepSeek dependency:
  *
  *   searxng      local SearXNG container (primary; free, unlimited)
- *   brave        Brave Search API (secondary; free tier 2,000/month, key from env)
- *   duckduckgo   DDG HTML endpoint (last resort; keyless but captcha-prone)
- *   auto         failover composite over the autoOrder list (the pinned default)
+ *   duckduckgo   DDG HTML endpoint (keyless; captcha-prone but free)
+ *   auto         parallel-merge composite over autoOrder (the pinned default):
+ *                both engines fire together, results merge with URL dedupe,
+ *                and either one failing never loses the search
  *
  * Selection: the profile patch pins the base `web` row's searchProvider to
- * "auto" (an id-targeted override). Pin any single id instead to lock one
- * engine. Disabling this plugin drops all four ids; the pinned id then
- * reports WEB_PROVIDER_CONFIGURED_MISSING and the harness guidance names
- * the fix — fail-visible, never a silent fallback to a billed endpoint.
+ * "auto" (an id-targeted override). Pin "searxng" or "duckduckgo" instead to
+ * lock one engine. Disabling this plugin drops all three ids; the pinned id
+ * then reports WEB_PROVIDER_CONFIGURED_MISSING and the harness guidance
+ * names the fix — fail-visible, never a silent fallback to a billed endpoint.
  *
  * Extension points, verified against the DSH source checkout:
  *  - ctx.web.registerSearchProvider (packages/web/web/src/index.ts) — returns
@@ -30,7 +31,6 @@
  */
 import { WebError } from '@deepseek-ai/dsh-web'
 import { createSearxngProvider } from './provider.js'
-import { BRAVE_PROVIDER_ID, createBraveProvider } from './brave.js'
 import { DDG_PROVIDER_ID, createDdgProvider } from './duckduckgo.js'
 import { AUTO_PROVIDER_ID, createAutoProvider } from './auto.js'
 
@@ -43,18 +43,16 @@ import { AUTO_PROVIDER_ID, createAutoProvider } from './auto.js'
 export const inject = ['web']
 
 /** Ids the composite may reference — unknown members are a config error. */
-const KNOWN_IDS = ['searxng', 'brave', 'duckduckgo']
+const KNOWN_IDS = ['searxng', 'duckduckgo']
 
-/** Validated row defaults: local SearXNG primary, Brave and DDG as support. */
+/** Validated row defaults: both engines free, no keys anywhere. */
 const DEFAULTS = {
   baseURL: 'http://127.0.0.1:8888',
   count: 10,
   timeoutMs: 15000,
   language: '',
-  braveApiKeyEnv: 'BRAVE_SEARCH_API_KEY',
-  braveBaseURL: 'https://api.search.brave.com/res/v1',
   ddgBaseURL: 'https://html.duckduckgo.com',
-  autoOrder: ['searxng', 'brave', 'duckduckgo'],
+  autoOrder: ['searxng', 'duckduckgo'],
 }
 
 /** @param {string} path - config key. @param {string} message - human explanation. */
@@ -83,16 +81,6 @@ function absoluteUrl(input, key, issues, value) {
   value[key] = input[key]
 }
 
-/** Copy a non-empty-string field (an env-var NAME) from input to value. */
-function envName(input, key, issues, value) {
-  if (input[key] === undefined) return
-  if (typeof input[key] !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(input[key])) {
-    issues.push(issue(key, key + ' must be an environment variable name (UPPER_SNAKE_CASE)'))
-    return
-  }
-  value[key] = input[key]
-}
-
 /**
  * Hand-rolled Standard Schema (synchronous, zero-dep) — mirrors
  * dsh-plugin-mimo-think's Config: DEFAULTS + typed validators + unknown-key
@@ -111,9 +99,7 @@ export const Config = {
       const value = { ...DEFAULTS, autoOrder: [...DEFAULTS.autoOrder] }
 
       absoluteUrl(input, 'baseURL', issues, value)
-      absoluteUrl(input, 'braveBaseURL', issues, value)
       absoluteUrl(input, 'ddgBaseURL', issues, value)
-      envName(input, 'braveApiKeyEnv', issues, value)
       integerInRange(input, 'count', issues, value, 1, 50)
       integerInRange(input, 'timeoutMs', issues, value, 1000, 120000)
 
@@ -148,7 +134,7 @@ export const Config = {
 }
 
 /**
- * Register all four search providers on the web seam.
+ * Register all three search providers on the web seam.
  * @param {import('@deepseek-ai/cordis').Context} ctx - the plugin's context.
  * @param {object} config - validated row config.
  */
@@ -167,16 +153,9 @@ export function apply(ctx, config) {
     makeError,
   }
   const searxng = createSearxngProvider({ baseURL: config.baseURL, ...shared })
-  const brave = createBraveProvider({
-    baseURL: config.braveBaseURL,
-    apiKeyEnv: config.braveApiKeyEnv,
-    env: process.env,
-    ...shared,
-  })
   const duckduckgo = createDdgProvider({ baseURL: config.ddgBaseURL, ...shared })
   const providers = new Map([
     [searxng.id, searxng],
-    [brave.id, brave],
     [duckduckgo.id, duckduckgo],
   ])
   const auto = createAutoProvider({ order: config.autoOrder, providers, makeError })
@@ -195,5 +174,5 @@ export function apply(ctx, config) {
     }
   })
   const engines = [...providers.values(), auto].map((p) => p.id).join(', ')
-  console.log('[web-search] registered providers -> ' + engines + ' (auto order: ' + config.autoOrder.join(' > ') + ')')
+  console.log('[web-search] registered providers -> ' + engines + ' (parallel merge order: ' + config.autoOrder.join(' + ') + ')')
 }

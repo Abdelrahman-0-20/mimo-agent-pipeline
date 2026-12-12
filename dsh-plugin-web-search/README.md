@@ -1,17 +1,27 @@
 # dsh-plugin-web-search
 
-Free web search for DeepSeek Harness with **three engines** and automatic failover. Registers four providers on the `ctx.web` seam, so the **existing `web_search` tool** runs without the billed DeepSeek Search API — same tool, same result shape, zero DeepSeek dependency.
+Free web search for DeepSeek Harness: **two engines queried in parallel** with merged results and mutual failover. Registers three providers on the `ctx.web` seam, so the **existing `web_search` tool** runs without the billed DeepSeek Search API — same tool, same result shape, zero DeepSeek dependency, zero cost.
 
 | Provider id | Engine | Cost | Requirement |
 |---|---|---|---|
-| `searxng` | Local [SearXNG](https://searxng.org) meta-search (Google/Bing/DDG behind the scenes) | Free, unlimited | Docker container on `127.0.0.1:8888` |
-| `brave` | [Brave Search API](https://brave.com/search/api/) | Free tier 2,000 queries/month | `BRAVE_SEARCH_API_KEY` exported |
-| `duckduckgo` | DuckDuckGo HTML endpoint | Free, no key | Best-effort: captcha-prone from some IPs |
-| `auto` | Failover composite over `autoOrder` | — | At least one member available |
+| `searxng` | Local [SearXNG](https://searxng.org) meta-search (Google/Bing/DDG behind the scenes) | Free forever, unlimited | Docker container on `127.0.0.1:8888` |
+| `duckduckgo` | [DuckDuckGo](https://duckduckgo.com/) HTML endpoint | Free, no key, no quota | Best-effort: captcha-prone from some networks |
+| `auto` | **Parallel merge** over `autoOrder` (pinned default) | — | At least one member available |
+
+No API keys exist anywhere in this plugin — configuration holds base URLs and the failover order only.
+
+## How the engines work together
+
+`auto` fires **every available engine at the same time**, waits for all of them, and merges the sources:
+
+1. **Priority** follows `autoOrder` (SearXNG's results first, DuckDuckGo-only results appended).
+2. **Duplicates are removed by normalized URL** — when both engines return the same page it appears once.
+3. **Mutual support** — if SearXNG is down *or* DuckDuckGo answers a captcha, the other engine's results still return; only if **every** engine fails does the tool raise one error listing each engine's exact reason.
+4. **Cancellation is sacred** — an abort from the caller propagates unchanged and never triggers a fallback.
 
 ## Why
 
-The built-in `web_search` resolves through the base bundle's pinned `web` row (`searchProvider: deepseek-search-api`), which bills against the DeepSeek account balance (HTTP 402 when it is empty). This plugin replaces the endpoint with engines that cost nothing, and `auto` chains them so a single engine outage or captcha never breaks search.
+The built-in `web_search` resolves through the base bundle's pinned `web` row (`searchProvider: deepseek-search-api`), which bills against the DeepSeek account balance (HTTP 402 when it is empty). This plugin replaces the endpoint with two engines that cost nothing, queried together for coverage and redundancy.
 
 ## How it fits DSH
 
@@ -20,10 +30,8 @@ The built-in `web_search` resolves through the base bundle's pinned `web` row (`
 | Registration | `ctx.web.registerSearchProvider` per provider (disposers on `dispose`) |
 | Contract | `WebSearchProvider` — `available()` is a pure check, no network |
 | Failures | `WebError(msg, 'WEB_PROVIDER_ERROR')` — the DeepSeek provider's own code |
-| Selection | profile patch pins `web.searchProvider: auto` (id-targeted override); pin any single id to lock one engine |
+| Selection | profile patch pins `web.searchProvider: auto` (id-targeted override); pin `searxng` or `duckduckgo` to lock one engine |
 | Env override | `DSH_WEB_SEARCH_PROVIDER=<id>` feeds the same field |
-
-Failover semantics: `auto` walks `autoOrder`, skips engines whose `available()` is false (for example Brave without a key), returns the first success, and if everything fails raises one error listing every engine's reason. Caller cancellation propagates unchanged and never triggers a fallback.
 
 Fail-visible, not fail-silent: if the plugin is disabled while the pin stays, selection reports `WEB_PROVIDER_CONFIGURED_MISSING` with guidance — no silent fallback to a billed endpoint.
 
@@ -43,9 +51,6 @@ DSH_CLI=<harness-cli> ./install.sh
 #      - id: web
 #        config:
 #          searchProvider: auto
-
-# 4. Optional: Brave engine (free tier, 2-minute signup at brave.com/search/api)
-export BRAVE_SEARCH_API_KEY=...   # in the same place GITHUB_TOKEN lives
 ```
 
 ## Config (row `web-search`)
@@ -53,20 +58,18 @@ export BRAVE_SEARCH_API_KEY=...   # in the same place GITHUB_TOKEN lives
 | Key | Default | Bounds | Meaning |
 |---|---|---|---|
 | `baseURL` | `http://127.0.0.1:8888` | absolute URL | SearXNG root; `/search` is appended |
-| `braveBaseURL` | `https://api.search.brave.com/res/v1` | absolute URL | Brave API base; `/web/search` is appended |
 | `ddgBaseURL` | `https://html.duckduckgo.com` | absolute URL | DuckDuckGo HTML root; `/html/` is appended |
-| `braveApiKeyEnv` | `BRAVE_SEARCH_API_KEY` | UPPER_SNAKE_CASE | environment variable NAME — the value never enters config or git |
-| `count` | `10` | 1–50 | results requested per query |
-| `timeoutMs` | `15000` | 1000–120000 | per-search network timeout |
+| `count` | `10` | 1–50 | results requested per query (per engine) |
+| `timeoutMs` | `15000` | 1000–120000 | per-engine network timeout |
 | `language` | `""` | any string | engine language hint; empty omits it |
-| `autoOrder` | `[searxng, brave, duckduckgo]` | unique known ids | failover order |
+| `autoOrder` | `[searxng, duckduckgo]` | unique known ids | merge priority (parallel fire order does not matter) |
 
 Unknown keys are rejected by `Config['~standard'].validate` (hand-rolled, zero-dep, mirrors dsh-plugin-mimo-think).
 
 ## Verification gates
 
 ```bash
-./verify.sh   # bash -n · schema-aware js-yaml parse · npm test (36 tests) · secret scan
+./verify.sh   # bash -n · schema-aware js-yaml parse · npm test · secret scan
 ```
 
 ## Division of labor
@@ -75,4 +78,4 @@ escalator = model tier · think = reasoning effort · relay = three-role orchest
 
 ## Tests
 
-`node --test` — zero dependencies: URL building per engine, response projection (dates, bounds, entity decoding, malformed-item skipping), Brave auth and rate-limit mapping, DuckDuckGo captcha detection (HTML fixtures), auto failover order/skip/aggregation/cancellation, and the shared provider behavior against a fake `fetch`.
+`node --test` — zero dependencies: URL building per engine, response projection (dates, bounds, entity decoding, malformed-item skipping), DuckDuckGo captcha detection (HTML fixtures), parallel-merge semantics (priority, cross-engine dedupe, one-engine-down survival, failure aggregation, cancellation), and the shared provider behavior against a fake `fetch`.

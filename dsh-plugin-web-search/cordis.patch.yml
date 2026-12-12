@@ -1,4 +1,4 @@
-# dsh-plugin-web-search — bundle patch.
+# dsh-plugin-web-search — bundle patch (v0.3: two free engines, parallel merge).
 # Plain values only: base URLs, counts, timeouts, and ENV-VAR NAMES — never secrets.
 # The provider-selection override for the base `web` row lives in the
 # PROFILE patch (profiles/web/cordis.patch.yml), not here: profile-level
@@ -9,15 +9,11 @@
       config:
         # SearXNG (primary): local meta-search container.
         baseURL: http://127.0.0.1:8888
-        # Brave Search (secondary): free tier 2,000 queries/month; key read from
-        # this ENV VAR NAME at call time — the value never enters config or git.
-        braveApiKeyEnv: BRAVE_SEARCH_API_KEY
-        braveBaseURL: https://api.search.brave.com/res/v1
         # DuckDuckGo (last resort): HTML endpoint, captcha-prone from datacenter IPs.
         ddgBaseURL: https://html.duckduckgo.com
         # Shared request settings.
         count: 10
         timeoutMs: 15000
         language: ""
-        # auto-failover order: first available engine that succeeds wins.
-        autoOrder: [searxng, brave, duckduckgo]
+        # parallel-merge order: engines fire together; this order sets result priority.
+        autoOrder: [searxng, duckduckgo]

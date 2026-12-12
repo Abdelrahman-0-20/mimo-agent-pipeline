@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-web-search",
-  "version": "0.2.0",
-  "description": "Three-engine web search for DeepSeek Harness: SearXNG, Brave Search, and DuckDuckGo providers on the ctx.web seam plus an auto-failover composite, so web_search works without DeepSeek balance.",
+  "version": "0.3.0",
+  "description": "Two free web-search engines for DeepSeek Harness: SearXNG and DuckDuckGo providers on the ctx.web seam, queried in parallel with merged results and mutual failover, so web_search works without DeepSeek balance.",
   "type": "module",
   "private": true,
   "license": "MIT",
@@ -9,7 +9,6 @@
     "dsh",
     "deepseek-harness",
     "searxng",
-    "brave-search",
     "duckduckgo",
     "web-search",
     "meta-search",
