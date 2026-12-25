@@ -1,4 +1,16 @@
+<div align="center">
+
 # mimo-agent-pipeline
+
+**Data & AI Engineer | Energy systems, LLM tooling, sports analytics**
+
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?style=flat-square) ![MiMo](https://img.shields.io/badge/MiMo-v2.6- purple?style=flat-square) ![MCP](https://img.shields.io/badge/MCP-memory%2Fgithub%2Fplaywright-6366F1?style=flat-square)
+
+[Portfolio](https://portfolio-website-red-one-18.vercel.app) • [GitHub](https://github.com/Abdelrahman-0-20) • Cairo, Egypt
+
+</div>
+
+---
 
 > An end-to-end **autonomous engineering pipeline** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness): tiered **Xiaomi MiMo** routing with an auto-escalation plugin, persistent MCP memory, independent code review, deterministic verification gates, and self-hosted web search.
 
@@ -388,3 +400,13 @@ plugin · unit tests ..................... PASS   node --test (escalator, relay,
 - [SearXNG](https://github.com/searxng/searxng) — self-hosted meta-search engine · [DuckDuckGo](https://duckduckgo.com/) — the two free search backends
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
+---
+
+<div align="center">
+
+**About the author:** Abdelrahman Shaban — Data & AI Engineer | Energy systems, LLM tooling, sports analytics
+
+[Portfolio](https://portfolio-website-red-one-18.vercel.app) • [GitHub](https://github.com/Abdelrahman-0-20) • Cairo, Egypt
+
+</div>
